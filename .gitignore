@@ -1,0 +1,6 @@
+.env
+.env.*
+!.env.example
+data/
+web/node_modules/
+/bridge

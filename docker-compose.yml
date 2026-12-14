@@ -1,0 +1,22 @@
+# Jalankan:  (sekali) bash scripts/siapkan-db-lokal.sh   lalu   docker compose up -d --build
+# Buat user: docker compose exec -it bridge bridge user admin "Admin Radiologi" --role ADMIN
+#
+# Database memakai PostgreSQL yang terpasang di komputer/server ini (bukan container),
+# jadi bridge memakai jaringan host supaya bisa menjangkau 127.0.0.1:5432.
+# Port yang dibuka diatur lewat .env (HTTP_PORT, VIEWER_PORT, STORE_PORT, WORKLIST_PORT, MPPS_PORT).
+services:
+  bridge:
+    build: .
+    restart: unless-stopped
+    network_mode: host
+    env_file: .env
+    environment:
+      BRIDGE_DATABASE_URL: postgres://${DB_USER}:${DB_PASSWORD}@${DB_HOST:-127.0.0.1}:${DB_PORT:-5432}/${DB_NAME}?sslmode=disable
+      BRIDGE_HTTP_ADDR: ":${HTTP_PORT:-8080}"            # dashboard + API SIMRS
+      BRIDGE_VIEWER_ADDR: ":${VIEWER_PORT:-8081}"        # viewer OHIF untuk dokter
+      BRIDGE_STORE_PORT: ${STORE_PORT:-11112}            # alat kirim gambar (C-STORE)
+      BRIDGE_WORKLIST_PORT: ${WORKLIST_PORT:-11113}      # alat ambil worklist (MWL)
+      BRIDGE_MPPS_PORT: ${MPPS_PORT:-11114}              # alat lapor mulai/selesai difoto (MPPS)
+    volumes:
+      - ${DATA_DIR:-./data}:/data                       # gambar DICOM, worklist, MPPS (folder biasa di host)
+      - ./pemeriksaan.json:/etc/bridge/pemeriksaan.json:ro

@@ -1,0 +1,13 @@
+{
+  "private": true,
+  "scripts": {
+    "build": "tailwindcss -i ./app.css -o ../internal/web/static/app.css --minify && cp node_modules/htmx.org/dist/htmx.min.js node_modules/alpinejs/dist/cdn.min.js ../internal/web/static/ && mv ../internal/web/static/cdn.min.js ../internal/web/static/alpine.min.js && node fa.mjs"
+  },
+  "devDependencies": {
+    "@fortawesome/fontawesome-free": "^7.3.1",
+    "@tailwindcss/cli": "^4.3.5",
+    "alpinejs": "^3.17.6",
+    "htmx.org": "^2.0.11",
+    "tailwindcss": "^4.3.5"
+  }
+}

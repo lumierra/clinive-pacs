@@ -1,0 +1,116 @@
+{{template "top" .}}
+<div class="mb-4 flex flex-col items-start justify-between gap-3 sm:mb-6 sm:flex-row sm:items-center lg:mb-4">
+  {{template "pagehead" (dict "ikon" "fa-file-excel" "judul" "Laporan" "sub" "Pilih jenis & periode, lihat pratinjau, lalu unduh ke Excel")}}
+  {{with .L}}
+  <div class="flex w-full gap-2 sm:w-auto">
+    <a href="/laporan/unduh?{{qs $.F "xlsx"}}" class="inline-flex flex-1 items-center justify-center whitespace-nowrap rounded-lg bg-primary px-3 py-2 text-xs font-medium text-white transition-transform duration-300 hover:scale-105 hover:bg-primary-light focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 sm:flex-none sm:px-4"><i class="fa-solid fa-file-excel mr-1.5"></i>Unduh Excel</a>
+    <a href="/laporan/unduh?{{qs $.F "csv"}}" class="inline-flex flex-1 items-center justify-center whitespace-nowrap rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-medium text-gray-700 hover:border-emerald-300 hover:bg-emerald-50 sm:flex-none"><i class="fa-solid fa-file-csv mr-1.5 text-emerald-700"></i>CSV</a>
+  </div>
+  {{end}}
+</div>
+
+<form method="get" action="/laporan" class="rounded-lg border border-gray-200 bg-white p-3 shadow-sm sm:p-4" x-data="periodeLaporan">
+  {{/* jenis laporan: kartu pilihan */}}
+  <fieldset>
+    <legend class="mb-2 text-[11px] font-semibold uppercase tracking-wider text-gray-700">Jenis laporan</legend>
+    <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5">
+      {{range .Jenis}}
+      <label class="flex cursor-pointer items-start gap-2.5 rounded-lg border border-gray-200 px-3 py-2.5 has-[:checked]:border-emerald-500 has-[:checked]:bg-emerald-50 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-emerald-500/30">
+        <input type="radio" name="jenis" value="{{.Kode}}" {{if eq .Kode $.F.Jenis}}checked{{end}} class="sr-only" @change="$el.form.requestSubmit()">
+        <i class="fa-solid {{.Ikon}} mt-0.5 w-4 text-center text-primary"></i>
+        <span class="min-w-0"><span class="block text-xs font-semibold text-gray-800">{{.Nama}}</span><span class="block text-[11px] leading-snug text-gray-500">{{.Ket}}</span></span>
+      </label>
+      {{end}}
+    </div>
+  </fieldset>
+
+  <div class="mt-3 flex flex-col gap-3 border-t border-gray-100 pt-3 lg:flex-row lg:items-end">
+    <div class="flex flex-wrap items-end gap-2">
+      <div>
+        <label for="dari" class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-gray-700">Dari</label>
+        <input id="dari" type="date" name="dari" value="{{.F.Dari}}" x-ref="dari" required class="rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-medium text-gray-800 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/30">
+      </div>
+      <div>
+        <label for="sampai" class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-gray-700">Sampai</label>
+        <input id="sampai" type="date" name="sampai" value="{{.F.Sampai}}" x-ref="sampai" required class="rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-medium text-gray-800 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/30">
+      </div>
+      <div class="flex items-center gap-0.5 rounded-lg bg-gray-100 p-1">
+        <button type="button" @click="pakai('hari')" class="rounded-md px-2.5 py-1.5 text-xs font-medium text-gray-600 hover:bg-white hover:text-primary">Hari ini</button>
+        <button type="button" @click="pakai('bulan')" class="rounded-md px-2.5 py-1.5 text-xs font-medium text-gray-600 hover:bg-white hover:text-primary">Bulan ini</button>
+        <button type="button" @click="pakai('lalu')" class="rounded-md px-2.5 py-1.5 text-xs font-medium text-gray-600 hover:bg-white hover:text-primary">Bulan lalu</button>
+        <button type="button" @click="pakai('tahun')" class="rounded-md px-2.5 py-1.5 text-xs font-medium text-gray-600 hover:bg-white hover:text-primary">Tahun ini</button>
+      </div>
+    </div>
+    {{if eq .F.Jenis "rincian"}}
+    <div class="flex flex-wrap items-end gap-2">
+      <div class="w-40">
+        <span class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-gray-700">Modalitas</span>
+        {{template "pilih_buka" (dict "w" "w-full")}}
+        <select x-ref="sel" name="modalitas" class="hidden" aria-label="Modalitas" @change="$el.form.requestSubmit()">
+          <option value="">Semua modalitas</option>
+          {{range .Modalitas}}<option value="{{.}}" {{if eq . $.F.Modalitas}}selected{{end}}>{{modnama .}} ({{.}})</option>{{end}}
+        </select>
+        {{template "pilih_tutup" "filter"}}
+      </div>
+      <div class="w-44">
+        <span class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-gray-700">Status</span>
+        {{template "pilih_buka" (dict "w" "w-full")}}
+        <select x-ref="sel" name="status" class="hidden" aria-label="Status" @change="$el.form.requestSubmit()">
+          <option value="">Semua status</option>
+          <option value="MENUNGGU" {{if eq .F.Status "MENUNGGU"}}selected{{end}}>Menunggu</option>
+          <option value="DIFOTO" {{if eq .F.Status "DIFOTO"}}selected{{end}}>Sedang difoto</option>
+          <option value="SELESAI" {{if eq .F.Status "SELESAI"}}selected{{end}}>Selesai difoto</option>
+          <option value="BELUM_DIBACA" {{if eq .F.Status "BELUM_DIBACA"}}selected{{end}}>Belum dibaca</option>
+          <option value="DIBACA" {{if eq .F.Status "DIBACA"}}selected{{end}}>Sudah dibaca</option>
+          <option value="DIBATALKAN" {{if eq .F.Status "DIBATALKAN"}}selected{{end}}>Dibatalkan</option>
+        </select>
+        {{template "pilih_tutup" "filter"}}
+      </div>
+    </div>
+    {{end}}
+    <button type="submit" class="inline-flex items-center justify-center rounded-lg bg-emerald-700 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 lg:ml-auto"><i class="fa-solid fa-magnifying-glass mr-1.5"></i>Tampilkan</button>
+  </div>
+</form>
+
+{{if .Galat}}
+<p class="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700" role="alert"><i class="fa-solid fa-circle-exclamation mr-1"></i>{{.Galat}}</p>
+{{end}}
+
+{{with .L}}
+<div class="mt-3 grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-4">
+  {{template "kartu" (dict "judul" "Order" "nilai" $.R.Order "ikon" "fa-clipboard-list")}}
+  {{template "kartu" (dict "judul" "Selesai difoto" "nilai" $.R.Selesai "ikon" "fa-x-ray")}}
+  {{template "kartu" (dict "judul" "Sudah dibaca" "nilai" $.R.Dibaca "ikon" "fa-file-signature")}}
+  {{template "kartu" (dict "judul" "Hasil ≤ 3 jam" "nilai" (persen $.R.TungguTepat $.R.TungguDihitung) "sub" (printf "dari %d" $.R.TungguDihitung) "ikon" "fa-stopwatch" "akhir" true)}}
+</div>
+
+<div class="mt-3 rounded-lg border border-gray-200 bg-white py-4 shadow-sm">
+  <div class="flex flex-col gap-1 border-b border-gray-200 px-3 pb-3 sm:flex-row sm:items-center sm:justify-between sm:px-4 md:px-6">
+    <h2 class="text-base font-medium text-gray-900">{{.Judul}}</h2>
+    <p class="text-xs text-gray-500"><i class="fa-regular fa-calendar mr-1 text-emerald-600"></i>{{.Periode}} · {{len .Baris}} baris</p>
+  </div>
+  <div class="overflow-x-auto">
+  <table class="min-w-full divide-y divide-gray-200">
+    <thead class="bg-gray-50">
+      <tr class="text-left text-[11px] font-medium uppercase tracking-wider text-gray-500">
+        {{range $i, $k := .Kolom}}<th class="whitespace-nowrap px-3 py-2 {{if index $.L.Angka $i}}text-right{{end}}">{{$k.Nama}}</th>{{end}}
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-gray-100 bg-white text-xs text-gray-700">
+      {{range $.Pratinjau}}
+      <tr class="hover:bg-emerald-50/40">{{range $i, $v := .}}<td class="px-3 py-2 {{if index $.L.Angka $i}}whitespace-nowrap text-right tabular-nums{{else if eq $i 22}}min-w-[18rem]{{else}}whitespace-nowrap{{end}}">{{sel $v}}</td>{{end}}</tr>
+      {{else}}
+      <tr><td colspan="{{len .Kolom}}" class="px-4 py-10 text-center text-gray-400"><i class="fa-regular fa-folder-open text-3xl"></i><p class="mt-2 text-sm">Tidak ada data untuk periode ini</p></td></tr>
+      {{end}}
+      {{with .Total}}<tr class="bg-gray-50 font-semibold text-gray-900">{{range $i, $v := .}}<td class="whitespace-nowrap px-3 py-2 {{if index $.L.Angka $i}}text-right tabular-nums{{end}}">{{sel $v}}</td>{{end}}</tr>{{end}}
+    </tbody>
+  </table>
+  </div>
+  <div class="border-t border-gray-200 bg-gray-50 px-3 py-3 text-xs text-gray-600 sm:px-4 md:px-6">
+    {{if gt (len .Baris) (len $.Pratinjau)}}<p class="mb-1 font-medium text-amber-700"><i class="fa-solid fa-circle-info mr-1"></i>Pratinjau {{len $.Pratinjau}} baris pertama dari {{len .Baris}}. Unduh Excel untuk data lengkap.</p>{{end}}
+    {{range .Catatan}}<p class="mt-0.5"><i class="fa-solid fa-circle-info mr-1 text-gray-400"></i>{{.}}</p>{{end}}
+    <p class="mt-0.5"><i class="fa-solid fa-shield-halved mr-1 text-gray-400"></i>File berisi data pasien. Setiap unduhan tercatat di audit.</p>
+  </div>
+</div>
+{{end}}
+{{template "bottom" .}}

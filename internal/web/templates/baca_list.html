@@ -1,0 +1,66 @@
+{{template "top" .}}
+<div class="mb-4 flex flex-col items-start justify-between gap-3 sm:mb-6 sm:flex-row sm:items-center lg:mb-4">
+  {{template "pagehead" (dict "ikon" "fa-user-doctor" "judul" "Antrian Baca" "sub" "Pemeriksaan yang gambarnya sudah masuk dan menunggu ekspertise dokter radiologi")}}
+  <div class="flex rounded-xl bg-gray-100 p-1 text-xs font-semibold" role="tablist">
+    <a href="/baca" role="tab" aria-selected="{{if ne .Tab "selesai"}}true{{else}}false{{end}}" class="inline-flex items-center gap-1.5 rounded-lg px-4 py-2 {{if ne .Tab "selesai"}}bg-secondary text-white shadow-sm{{else}}text-gray-600 hover:text-primary{{end}}"><i class="fa-regular fa-hourglass-half"></i>Belum final</a>
+    <a href="/baca?tab=selesai" role="tab" aria-selected="{{if eq .Tab "selesai"}}true{{else}}false{{end}}" class="inline-flex items-center gap-1.5 rounded-lg px-4 py-2 {{if eq .Tab "selesai"}}bg-secondary text-white shadow-sm{{else}}text-gray-600 hover:text-primary{{end}}"><i class="fa-solid fa-circle-check"></i>Sudah final</a>
+  </div>
+</div>
+
+<div class="rounded-lg border border-gray-200 bg-white py-4 shadow-sm">
+  <div class="flex flex-col items-start justify-between gap-3 border-b border-gray-200 px-3 pb-3 sm:flex-row sm:items-center sm:px-4 sm:pb-4 md:px-6">
+    <h3 class="text-base font-medium text-gray-900">{{if eq .Tab "selesai"}}Laporan final{{else}}Menunggu dibaca{{end}}</h3>
+    {{if eq .Tab "selesai"}}
+    <form class="flex items-center gap-2" hx-get="/baca" hx-target="#rows" hx-trigger="change">
+      <input type="hidden" name="tab" value="selesai">
+      <label for="tgl-final" class="text-xs text-gray-500">Tanggal final</label>
+      <input id="tgl-final" type="date" name="tgl" value="{{.Tgl}}" class="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-xs font-medium focus:border-emerald-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30">
+    </form>
+    {{else}}<p class="text-xs text-gray-500"><i class="fa-solid fa-rotate mr-1 text-emerald-600"></i>Diperbarui tiap 15 detik</p>{{end}}
+  </div>
+  <div id="rows" {{if ne .Tab "selesai"}}hx-get="/baca" hx-trigger="every 15s"{{end}}>{{template "baca_rows" .}}</div>
+</div>
+{{template "bottom" .}}
+
+{{define "baca_rows"}}
+<div class="hidden overflow-x-auto md:block">
+<table class="min-w-full divide-y divide-gray-200">
+  <thead class="bg-gray-50">
+    <tr class="text-left text-xs font-medium uppercase tracking-wider text-gray-500"><th class="px-4 py-2 lg:px-6 lg:py-3">Gambar masuk</th><th class="px-4 py-2 lg:px-6 lg:py-3">Pasien</th><th class="px-4 py-2 lg:px-6 lg:py-3">Pemeriksaan</th><th class="px-4 py-2 lg:px-6 lg:py-3">Pengirim</th><th class="px-4 py-2 lg:px-6 lg:py-3">Ekspertise</th><th class="px-4 py-2 text-center lg:px-6 lg:py-3">Aksi</th></tr>
+  </thead>
+  <tbody class="divide-y divide-gray-200 bg-white text-xs">
+  {{range .Rows}}
+    <tr class="hover:bg-emerald-50/40">
+      <td class="whitespace-nowrap px-4 py-3 text-gray-500 lg:px-6">{{tglp .Order.SelesaiAt}}</td>
+      <td class="px-4 py-3 lg:px-6"><div class="text-sm font-semibold text-gray-900">{{.Order.Nama}}</div><div class="text-gray-500">RM {{.Order.NoRM}} · <span class="font-mono">{{.Order.Accession}}</span></div></td>
+      <td class="px-4 py-3 text-gray-700 lg:px-6">{{.Order.PemeriksaanNama}} <span class="rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-semibold text-gray-500">{{.Order.Modalitas}}</span></td>
+      <td class="px-4 py-3 text-gray-600 lg:px-6">{{.Order.DokterPengirim}}</td>
+      <td class="px-4 py-3 lg:px-6">{{template "eksbadge" .EksStatus}}
+        {{if .DraftOleh}}<div class="mt-1 text-[11px] text-gray-500">oleh {{.DraftOleh}}</div>{{end}}
+        {{if .AdaAddendum}}<div class="mt-1 text-[11px] font-medium text-amber-700">+ addendum</div>{{end}}
+        {{if .FinalAt}}<div class="mt-1 text-[11px] text-gray-500">{{tglp .FinalAt}}</div>{{end}}</td>
+      <td class="px-4 py-3 text-center lg:px-6">
+        <a href="/baca/{{.Order.Accession}}" class="inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 font-semibold {{if eq .EksStatus "FINAL"}}border border-gray-200 text-primary hover:border-emerald-300 hover:bg-emerald-50{{else}}bg-gradient-to-r from-emerald-800 to-emerald-700 text-white shadow-md shadow-emerald-900/20 hover:from-emerald-700 hover:to-emerald-600{{end}}">
+          {{if eq .EksStatus "FINAL"}}<i class="fa-solid fa-eye"></i>Lihat{{else}}<i class="fa-solid fa-pen-to-square text-emerald-300"></i>Baca{{end}}</a>
+      </td>
+    </tr>
+  {{else}}
+    <tr><td colspan="6" class="px-4 py-12 text-center text-gray-400 lg:px-6"><i class="fa-solid fa-mug-hot text-3xl"></i><p class="mt-2 text-sm">Tidak ada antrian</p></td></tr>
+  {{end}}
+  </tbody>
+</table>
+</div>
+<div class="divide-y divide-gray-100 md:hidden">
+  {{range .Rows}}
+  <a href="/baca/{{.Order.Accession}}" class="block px-3 py-3 active:bg-gray-50">
+    <div class="flex items-start justify-between gap-2">
+      <div class="min-w-0"><p class="truncate text-sm font-semibold text-gray-900">{{.Order.Nama}}</p><p class="text-xs text-gray-500">RM {{.Order.NoRM}} · {{.Order.PemeriksaanNama}}</p></div>
+      {{template "eksbadge" .EksStatus}}
+    </div>
+    <p class="mt-1 text-[11px] text-gray-500">Gambar masuk {{tglp .Order.SelesaiAt}}{{if .DraftOleh}} · draft oleh {{.DraftOleh}}{{end}}</p>
+  </a>
+  {{else}}
+  <div class="px-3 py-8 text-center text-gray-400"><i class="fa-solid fa-mug-hot text-2xl"></i><p class="mt-2 text-xs">Tidak ada antrian</p></div>
+  {{end}}
+</div>
+{{end}}

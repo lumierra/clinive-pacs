@@ -1,0 +1,65 @@
+@import "tailwindcss";
+@source "../internal/web/templates";
+@source "../internal/web/static/ui.js";
+
+/* Warna tema dibaca dari variabel --tema-* (Pengaturan Tampilan, html[data-tema]).
+   Fallback = warna asli Clinive: hijau #104837 + oranye #EC9800. */
+@theme {
+  --color-primary: rgb(var(--tema-primary, 16 72 55));
+  --color-primary-light: rgb(var(--tema-primary-light, 16 95 71));
+  --color-secondary: rgb(var(--tema-secondary, 236 152 0));
+  --color-emerald-50: rgb(var(--tema-50, 236 253 245));
+  --color-emerald-100: rgb(var(--tema-100, 209 250 229));
+  --color-emerald-200: rgb(var(--tema-200, 167 243 208));
+  --color-emerald-300: rgb(var(--tema-300, 110 231 183));
+  --color-emerald-400: rgb(var(--tema-400, 52 211 153));
+  --color-emerald-500: rgb(var(--tema-500, 16 185 129));
+  --color-emerald-600: rgb(var(--tema-600, 5 150 105));
+  --color-emerald-700: rgb(var(--tema-700, 4 120 87));
+  --color-emerald-800: rgb(var(--tema-800, 6 95 70));
+  --color-emerald-900: rgb(var(--tema-900, 6 78 59));
+  --color-emerald-950: rgb(var(--tema-950, 2 44 34));
+}
+
+/* Warna garis bawaan abu-abu (seperti Tailwind 3 / Clinive), bukan currentColor */
+@layer base {
+  *, ::after, ::before, ::backdrop, ::file-selector-button { border-color: var(--color-gray-200, currentColor); }
+}
+
+[x-cloak] { display: none !important; }
+.htmx-request { opacity: .7; transition: opacity .2s; }
+
+/* Topbar: penuh di atas, berubah jadi "pill" melayang saat discroll (kelas .melayang dari ui.js). */
+#topbar .topbar-panel {
+  margin: 0 auto; max-width: 100%; background-color: #fff; border: 1px solid transparent; border-radius: 0;
+  box-shadow: 0 1px 3px 0 rgb(0 0 0 / .1), 0 1px 2px -1px rgb(0 0 0 / .1);
+  transition: max-width .45s cubic-bezier(.22,1,.36,1), border-radius .45s cubic-bezier(.22,1,.36,1),
+    transform .45s cubic-bezier(.22,1,.36,1), background-color .3s ease, box-shadow .3s ease, border-color .3s ease;
+}
+#topbar.melayang .topbar-panel {
+  max-width: calc(100% - 1rem); border-radius: 1.75rem; transform: translateY(.5rem);
+  background-color: rgb(255 255 255 / .88); border-color: rgb(229 231 235 / .8);
+  box-shadow: 0 12px 32px -12px rgb(15 23 42 / .25); backdrop-filter: blur(12px);
+}
+@media (min-width: 768px) {
+  #topbar.melayang .topbar-panel { max-width: calc(100% - 3rem); border-radius: 2rem; transform: translateY(.75rem); }
+}
+@media (prefers-reduced-motion: reduce) { #topbar .topbar-panel { transition: none; } }
+
+/* Pengaturan Tampilan */
+html[data-huruf="sedang"] body { zoom: 1.125; }
+html[data-huruf="besar"] body { zoom: 1.25; }
+html[data-lebar="penuh"] .wadah { max-width: none; }
+#sidebar { display: none; }
+@media (min-width: 768px) {
+  html[data-menu="samping"] #sidebar { display: flex; }
+  html[data-menu="samping"] body { padding-left: 15rem; }
+  html[data-menu="samping"] [data-menu-atas] { display: none !important; }
+}
+
+/* Login (konsep Clinive): latar gradasi + kartu kaca */
+.login-bg { background: linear-gradient(135deg, #104837 0%, #EC9800 100%); }
+.label-apung { position: relative; }
+.label-apung input { padding-top: 1.15rem; padding-bottom: .45rem; }
+.label-apung label { position: absolute; left: .95rem; top: .8rem; font-size: .875rem; color: #9ca3af; pointer-events: none; transition: all .2s ease; }
+.label-apung input:focus + label, .label-apung input:not(:placeholder-shown) + label { top: .3rem; font-size: .68rem; color: #104837; font-weight: 600; }

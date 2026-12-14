@@ -1,0 +1,365 @@
+{{define "top"}}<!DOCTYPE html>
+<html lang="id" class="h-full bg-gray-50" data-tema="{{.T.Tema}}" data-menu="{{.T.Menu}}" data-huruf="{{.T.Huruf}}" data-lebar="{{.T.Lebar}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5">
+<meta name="csrf-token" content="{{.CSRF}}">
+<title>{{block "title" .}}Bridge Radiologi{{end}}</title>
+<link rel="stylesheet" href="/static/fa/fa.css">
+<link rel="stylesheet" href="/static/app.css">
+<style>{{.TemaCSS}}</style>
+<script src="/static/ui.js" defer></script>
+<script src="/static/htmx.min.js" defer></script>
+<script src="/static/alpine.min.js" defer></script>
+</head>
+<body class="min-h-full bg-gray-50 font-sans text-gray-800 antialiased" hx-headers='{"X-CSRF-Token":"{{.CSRF}}"}' x-data="{menuHp:false}">
+
+{{/* Topbar: panel putih penuh, saat discroll menyempit jadi "pill" melayang (ui.js + app.css) */}}
+<header id="topbar" class="sticky top-0 z-50">
+  <div class="topbar-panel">
+    <div class="px-3 sm:px-4 md:px-6 lg:px-8">
+      <div class="grid grid-cols-[1fr_auto] items-center gap-3 py-3 md:grid-cols-[auto_minmax(0,1fr)_auto]">
+        <a href="/" class="flex min-w-0 items-center gap-2.5" data-menu-atas>
+          {{template "logo" "h-9 w-9 sm:h-10 sm:w-10"}}
+          <span class="min-w-0">
+            <span class="block truncate text-base font-semibold text-gray-900 sm:text-lg">Bridge Radiologi</span>
+            <span class="block truncate text-xs text-gray-500 sm:text-sm">SIMRS ↔ Alat Radiologi</span>
+          </span>
+        </a>
+
+        <div class="hidden min-w-0 justify-center md:flex" data-menu-atas>
+          <nav class="flex items-center gap-0.5 2xl:gap-1.5" aria-label="Menu utama">
+            {{range .Menu}}
+            <a href="{{.URL}}" title="{{.Label}}"
+              class="flex items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-2 text-sm font-medium transition-colors xl:px-2.5 2xl:px-3 {{if eq .Key $.Aktif}}bg-secondary text-white hover:bg-primary{{else}}text-primary hover:bg-gray-50 hover:text-secondary{{end}}">
+              <i class="fa-solid {{.Ikon}}"></i><span class="hidden xl:inline">{{.Label}}</span>
+            </a>
+            {{end}}
+          </nav>
+        </div>
+
+        <div class="col-start-2 flex items-center justify-end gap-1 sm:gap-2 md:col-start-3">
+          {{template "status_dicom" .}}
+          {{template "profil" .}}
+          <button type="button" @click="menuHp=true" aria-label="Buka menu"
+            class="flex h-9 w-9 items-center justify-center rounded-md text-primary hover:bg-gray-100 md:hidden">
+            <i class="fa-solid fa-bars text-lg"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</header>
+
+{{/* Menu samping (Pengaturan Tampilan › Posisi menu = Samping), desktop saja */}}
+<aside id="sidebar" class="fixed inset-y-0 left-0 z-40 w-60 flex-col border-r border-gray-200 bg-white" aria-label="Menu samping">
+  <a href="/" class="flex shrink-0 items-center gap-2.5 border-b border-gray-100 px-4 py-3">
+    {{template "logo" "h-9 w-9"}}
+    <span class="min-w-0">
+      <span class="block truncate text-base font-semibold text-gray-900">Bridge Radiologi</span>
+      <span class="block truncate text-xs text-gray-500">SIMRS ↔ Alat Radiologi</span>
+    </span>
+  </a>
+  <nav class="flex-1 space-y-0.5 overflow-y-auto px-3 py-3" aria-label="Menu utama">
+    {{range .Menu}}
+    <a href="{{.URL}}" class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors {{if eq .Key $.Aktif}}bg-secondary text-white{{else}}text-gray-700 hover:bg-gray-50 hover:text-primary{{end}}">
+      <i class="fa-solid {{.Ikon}} w-4 text-center {{if ne .Key $.Aktif}}text-primary{{end}}"></i><span class="truncate">{{.Label}}</span>
+    </a>
+    {{end}}
+  </nav>
+  <div class="border-t border-gray-100 px-4 py-3 text-[11px] leading-relaxed text-gray-400">AE {{.Cfg.AETitle}} · gambar {{.Cfg.StorePort}} · worklist {{.Cfg.WorklistPort}}{{if .Cfg.MPPSPort}} · MPPS {{.Cfg.MPPSPort}}{{end}}</div>
+</aside>
+
+{{/* Menu HP: panel dari kanan */}}
+<div x-show="menuHp" x-cloak class="fixed inset-0 z-[60] md:hidden" role="dialog" aria-modal="true" @keydown.escape.window="menuHp=false">
+  <div class="absolute inset-0 bg-gray-900/40" @click="menuHp=false"></div>
+  <div class="absolute inset-y-0 right-0 flex w-72 max-w-[85vw] flex-col bg-white shadow-2xl" x-show="menuHp"
+    x-transition:enter="transition duration-200" x-transition:enter-start="translate-x-full" x-transition:leave="transition duration-150" x-transition:leave-end="translate-x-full">
+    <div class="flex items-center justify-between border-b border-gray-100 px-4 py-3">
+      <span class="text-sm font-semibold text-gray-900">Menu</span>
+      <button type="button" @click="menuHp=false" class="flex h-8 w-8 items-center justify-center rounded-full bg-gray-400 text-white hover:bg-gray-500" aria-label="Tutup"><i class="fa-solid fa-xmark text-sm"></i></button>
+    </div>
+    <nav class="space-y-1 p-3">
+      {{range .Menu}}
+      <a href="{{.URL}}" class="flex items-start gap-3 rounded-xl p-2.5 {{if eq .Key $.Aktif}}bg-emerald-50{{else}}hover:bg-gray-50{{end}}">
+        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border bg-white {{if eq .Key $.Aktif}}border-emerald-200 text-emerald-700{{else}}border-gray-200 text-primary{{end}}"><i class="fa-solid {{.Ikon}} text-sm"></i></span>
+        <span class="min-w-0"><span class="block text-[13px] font-semibold leading-tight {{if eq .Key $.Aktif}}text-emerald-800{{else}}text-gray-900{{end}}">{{.Label}}</span>
+          <span class="mt-0.5 block text-[11px] leading-snug text-gray-500">{{.Deskripsi}}</span></span>
+      </a>
+      {{end}}
+    </nav>
+  </div>
+</div>
+
+<div id="toast-container" class="pointer-events-none fixed left-4 right-6 top-6 z-[9999] max-w-[calc(100vw-2rem)] space-y-3 sm:left-auto sm:max-w-md"></div>
+
+<main class="wadah mx-auto max-w-[1450px] px-3 py-4 sm:px-4 sm:py-6 md:px-6 lg:px-8 lg:py-4">
+{{end}}
+
+{{define "bottom"}}
+</main>
+<footer class="wadah mx-auto max-w-[1450px] px-3 pb-8 text-[11px] text-gray-400 sm:px-4 md:px-6 lg:px-8">
+  AE Title {{.Cfg.AETitle}} · terima gambar port {{.Cfg.StorePort}} · worklist port {{.Cfg.WorklistPort}}{{if .Cfg.MPPSPort}} · MPPS port {{.Cfg.MPPSPort}}{{end}}{{if .Cfg.SatusehatHost}} · SATUSEHAT → {{.Cfg.SatusehatAE}}@{{.Cfg.SatusehatHost}}:{{.Cfg.SatusehatPort}}{{end}}
+</footer>
+{{template "modal_konfirmasi"}}
+{{template "modal_tampilan" .}}
+{{template "modal_password" .}}
+{{with .Flash}}<script>document.addEventListener('DOMContentLoaded',()=>showToast({{if eq .Kind "ok"}}'Berhasil'{{else if eq .Kind "warn"}}'Perhatian'{{else}}'Gagal'{{end}}, {{.Msg}}, {{if eq .Kind "ok"}}'success'{{else if eq .Kind "warn"}}'warning'{{else}}'error'{{end}}))</script>{{end}}
+</body>
+</html>
+{{end}}
+
+{{define "logo"}}<span class="flex {{.}} shrink-0 items-center justify-center rounded-xl bg-primary"><i class="fa-solid fa-x-ray text-lg text-secondary"></i></span>{{end}}
+
+{{/* Status server DICOM: titik hijau bila semua proses jalan, detail di dropdown (posisi lonceng notifikasi di Clinive) */}}
+{{define "status_dicom"}}
+{{$mati := false}}{{range .Procs}}{{if not .Jalan}}{{$mati = true}}{{end}}{{end}}
+<div class="relative" x-data="{buka:false}" @click.outside="buka=false" @keydown.escape.window="buka=false">
+  <button type="button" @click="buka=!buka" :aria-expanded="buka" aria-label="Status server DICOM"
+    class="relative flex h-9 w-9 items-center justify-center rounded-full text-primary hover:bg-gray-50 sm:h-10 sm:w-10">
+    <i class="fa-solid fa-server"></i>
+    <span class="absolute right-1.5 top-1.5 h-2.5 w-2.5 rounded-full ring-2 ring-white {{if not .Procs}}bg-gray-400{{else if $mati}}bg-red-500{{else}}bg-green-500{{end}}"></span>
+  </button>
+  <div x-show="buka" x-cloak x-transition.origin.top.right class="absolute right-0 z-50 mt-2 w-72 rounded-2xl border border-gray-200 bg-white p-2 shadow-lg">
+    <p class="px-2 pb-1.5 pt-1 text-[11px] font-semibold uppercase tracking-wider text-gray-500">Server DICOM</p>
+    {{range .Procs}}
+    <div class="flex items-center gap-3 rounded-xl p-2">
+      <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border {{if .Jalan}}border-emerald-200 text-emerald-700{{else}}border-red-200 text-red-600{{end}}">
+        <i class="fa-solid {{if eq .Port $.Cfg.StorePort}}fa-images{{else if eq .Port $.Cfg.MPPSPort}}fa-camera{{else}}fa-list-check{{end}} text-sm"></i></span>
+      <span class="min-w-0 flex-1">
+        <span class="block text-[13px] font-semibold text-gray-900">{{if eq .Port $.Cfg.StorePort}}Terima gambar{{else if eq .Port $.Cfg.MPPSPort}}Status alat (MPPS){{else}}Worklist{{end}}</span>
+        <span class="block truncate text-[11px] text-gray-500" title="{{.ErrAkhir}}">port {{.Port}}{{if .Restart}} · restart {{.Restart}}x{{end}}{{if .ErrAkhir}} · {{.ErrAkhir}}{{end}}</span>
+      </span>
+      <span class="rounded-full px-2 py-0.5 text-[10px] font-semibold {{if .Jalan}}bg-green-100 text-green-800{{else}}bg-red-100 text-red-700{{end}}">{{if .Jalan}}Jalan{{else}}Mati{{end}}</span>
+    </div>
+    {{else}}
+    <p class="px-2 py-3 text-xs text-gray-500">DCMTK nonaktif (mode pengembangan)</p>
+    {{end}}
+    {{if .Cfg.SatusehatHost}}<p class="mt-1 border-t border-gray-100 px-2 pt-2 text-[11px] text-gray-500"><i class="fa-solid fa-paper-plane mr-1 text-primary"></i>SATUSEHAT → {{.Cfg.SatusehatAE}}@{{.Cfg.SatusehatHost}}:{{.Cfg.SatusehatPort}}</p>{{end}}
+  </div>
+</div>
+{{end}}
+
+{{define "profil"}}
+<div class="relative" x-data="{buka:false}" @click.outside="buka=false" @keydown.escape.window="buka=false">
+  <button type="button" @click="buka=!buka" :aria-expanded="buka" aria-label="Menu profil" class="flex items-center gap-2 rounded-full p-1 hover:bg-gray-50 xl:pr-2">
+    <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary sm:h-9 sm:w-9"><i class="fa-solid fa-user text-sm text-secondary"></i></span>
+    <span class="hidden min-w-0 text-left xl:block">
+      <span class="block max-w-[140px] truncate text-sm font-medium leading-tight text-gray-900">{{.Nama}}</span>
+      <span class="block text-xs leading-tight text-gray-500">{{rolenama .Role}}</span>
+    </span>
+    <i class="fa-solid fa-chevron-down hidden text-[10px] text-gray-400 transition-transform xl:block" :class="buka && 'rotate-180'"></i>
+  </button>
+  <div x-show="buka" x-cloak x-transition.origin.top.right class="absolute right-0 z-50 mt-2 w-60 rounded-md border border-gray-200 bg-white py-1 shadow-lg">
+    <div class="border-b border-gray-100 px-4 py-3">
+      <p class="truncate text-sm font-medium text-gray-900">{{.Nama}}</p>
+      <p class="truncate text-xs text-gray-500">{{rolenama .Role}} · {{.User}}</p>
+      <p class="mt-1 truncate text-xs font-medium text-primary"><i class="fa-solid fa-hospital mr-1"></i>{{.Cfg.RSNama}}</p>
+    </div>
+    <button type="button" @click="buka=false; $dispatch('buka-password')" class="flex w-full items-center gap-2 px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-50"><i class="fa-solid fa-key w-4 text-center text-primary"></i> Ubah Password</button>
+    <button type="button" @click="buka=false; $dispatch('buka-tampilan')" class="flex w-full items-center gap-2 px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-50"><i class="fa-solid fa-sliders w-4 text-center text-primary"></i> Pengaturan Tampilan</button>
+    <form method="post" action="/logout" class="mt-1 border-t border-gray-100 pt-1"><input type="hidden" name="csrf" value="{{.CSRF}}">
+      <button type="submit" class="flex w-full items-center gap-2 px-4 py-2 text-left text-sm text-red-600 hover:bg-red-50"><i class="fa-solid fa-right-from-bracket w-4 text-center"></i> Keluar</button>
+    </form>
+  </div>
+</div>
+{{end}}
+
+{{/* Judul halaman: kotak ikon primary + judul + subjudul (x-pageHeader Clinive) */}}
+{{define "pagehead"}}
+<div class="flex min-w-0 items-center gap-3">
+  <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary sm:h-10 sm:w-10"><i class="fa-solid {{.ikon}} text-lg text-secondary sm:text-xl"></i></div>
+  <div class="min-w-0"><h1 class="truncate text-sm font-bold text-gray-900 sm:text-lg">{{.judul}}</h1><p class="text-xs text-gray-500 sm:text-sm">{{.sub}}</p></div>
+</div>
+{{end}}
+
+{{define "modal_konfirmasi"}}
+<div id="ckModal" class="fixed inset-0 z-[70] hidden items-center justify-center bg-gray-900/50 p-4" role="dialog" aria-modal="true" aria-labelledby="ckJudul">
+  <div class="w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-2xl">
+    <div class="flex items-start gap-3 px-5 pt-5">
+      <div id="ckIkonWadah" class="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-2xl"><i id="ckIkon" class="fa-solid text-lg"></i></div>
+      <div class="min-w-0 flex-1"><h3 id="ckJudul" class="break-words text-sm font-bold text-gray-900"></h3><p id="ckSub" class="mt-0.5 break-words text-xs text-gray-500"></p></div>
+      <button type="button" data-ck="batal" class="-mr-1 -mt-1 rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600" aria-label="Tutup"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="mt-5 flex justify-end gap-2 border-t border-gray-100 bg-gray-50 px-5 py-3">
+      <button type="button" data-ck="batal" id="ckBatal" class="rounded-xl border border-gray-300 bg-white px-4 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50">Batal</button>
+      <button type="button" data-ck="ya" id="ckYa"></button>
+    </div>
+  </div>
+</div>
+{{end}}
+
+{{define "modal_tampilan"}}
+<div x-data="tampilan" @buka-tampilan.window="buka=true" @keydown.escape.window="buka=false">
+  <div x-show="buka" x-cloak class="fixed inset-0 z-[9990] flex items-center justify-center bg-gray-900/40 p-3 sm:p-6" role="dialog" aria-modal="true" aria-labelledby="judulTampilan" @click.self="buka=false">
+    <div class="flex max-h-full w-full max-w-3xl flex-col overflow-hidden rounded-2xl border-t-4 border-emerald-600 bg-white shadow-2xl">
+      <div class="flex shrink-0 items-center gap-3 bg-gradient-to-r from-emerald-50 to-white px-5 py-4">
+        <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700"><i class="fa-solid fa-sliders text-lg"></i></span>
+        <h2 id="judulTampilan" class="flex-1 text-base font-semibold text-gray-900">Pengaturan Tampilan</h2>
+        <button type="button" @click="buka=false" aria-label="Tutup" class="flex h-8 w-8 items-center justify-center rounded-full bg-gray-400 text-white hover:bg-gray-500"><i class="fa-solid fa-xmark text-sm"></i></button>
+      </div>
+      <div class="space-y-5 overflow-y-auto px-5 py-4">
+        <div class="grid gap-5 md:grid-cols-2">
+          <section>
+            <h3 class="text-sm font-semibold text-gray-900">Lebar konten</h3><p class="mb-2 text-xs text-gray-500">Lebar area kerja di layar.</p>
+            <div class="grid grid-cols-2 gap-2">
+              {{template "opsi" (dict "k" "lebar" "v" "normal" "label" "Normal" "sub" "Konten di tengah" "ikon" "fa-down-left-and-up-right-to-center")}}
+              {{template "opsi" (dict "k" "lebar" "v" "penuh" "label" "Penuh" "sub" "Seluruh lebar layar" "ikon" "fa-up-right-and-down-left-from-center")}}
+            </div>
+          </section>
+          <section>
+            <h3 class="text-sm font-semibold text-gray-900">Posisi menu</h3><p class="mb-2 text-xs text-gray-500">Letak menu di desktop.</p>
+            <div class="grid grid-cols-2 gap-2">
+              {{template "opsi" (dict "k" "menu" "v" "atas" "label" "Atas" "sub" "Menu di topbar" "ikon" "fa-window-maximize")}}
+              {{template "opsi" (dict "k" "menu" "v" "samping" "label" "Samping" "sub" "Sidebar kiri" "ikon" "fa-table-columns")}}
+            </div>
+          </section>
+        </div>
+        <section>
+          <h3 class="text-sm font-semibold text-gray-900">Ukuran huruf</h3><p class="mb-2 text-xs text-gray-500">Perbesar teks, ikon &amp; tombol agar lebih mudah dibaca.</p>
+          <div class="grid grid-cols-3 gap-2">
+            {{template "opsi_huruf" (dict "v" "kecil" "label" "Kecil" "sub" "Standar" "uk" "text-xs")}}
+            {{template "opsi_huruf" (dict "v" "sedang" "label" "Sedang" "sub" "+12,5%" "uk" "text-sm")}}
+            {{template "opsi_huruf" (dict "v" "besar" "label" "Besar" "sub" "+25%" "uk" "text-lg")}}
+          </div>
+        </section>
+        <section>
+          <h3 class="text-sm font-semibold text-gray-900">Tema warna</h3><p class="mb-2 text-xs text-gray-500">Warna utama aplikasi untuk akun Anda.</p>
+          <div class="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+            {{range .Temas}}
+            <button type="button" @click="pilih('tema','{{.Kunci}}')" :aria-pressed="p.tema==='{{.Kunci}}'" :class="p.tema==='{{.Kunci}}' ? 'border-primary ring-1 ring-primary bg-emerald-50' : 'border-gray-200 bg-white hover:border-gray-300'"
+              class="flex w-full items-center gap-3 rounded-xl border px-3 py-2 text-left transition-colors">
+              <span class="flex shrink-0"><span class="h-5 w-5 rounded-full ring-2 ring-white" style="background-color:{{.Primary}}"></span><span class="-ml-1.5 h-5 w-5 rounded-full ring-2 ring-white" style="background-color:{{.Secondary}}"></span></span>
+              <span class="flex-1 truncate text-sm text-gray-900">{{.Nama}}</span>
+              <span x-show="p.tema==='{{.Kunci}}'" class="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-primary text-white"><i class="fa-solid fa-check text-[9px]"></i></span>
+            </button>
+            {{end}}
+          </div>
+        </section>
+      </div>
+      <div class="flex shrink-0 items-center justify-between gap-3 border-t border-gray-100 px-5 py-3">
+        <p class="flex items-center gap-2 text-xs text-gray-500"><i class="fa-solid fa-cloud text-emerald-600"></i><span x-text="status"></span></p>
+        <button type="button" @click="reset()" class="shrink-0 text-xs font-medium text-gray-600 hover:text-primary">Kembalikan default</button>
+      </div>
+    </div>
+  </div>
+</div>
+{{end}}
+
+{{define "opsi"}}
+<button type="button" @click="pilih('{{.k}}','{{.v}}')" :aria-pressed="p.{{.k}}==='{{.v}}'" :class="p.{{.k}}==='{{.v}}' ? 'border-primary ring-1 ring-primary bg-emerald-50' : 'border-gray-200 bg-white hover:border-gray-300'"
+  class="flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-colors">
+  <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary text-secondary"><i class="fa-solid {{.ikon}}"></i></span>
+  <span class="min-w-0"><span class="block text-sm font-medium text-gray-900">{{.label}}</span><span class="block truncate text-[11px] text-gray-500">{{.sub}}</span></span>
+</button>
+{{end}}
+
+{{define "opsi_huruf"}}
+<button type="button" @click="pilih('huruf','{{.v}}')" :aria-pressed="p.huruf==='{{.v}}'" :class="p.huruf==='{{.v}}' ? 'border-primary ring-1 ring-primary bg-emerald-50' : 'border-gray-200 bg-white hover:border-gray-300'"
+  class="flex w-full items-center justify-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-colors">
+  <span class="w-7 shrink-0 text-center font-bold text-primary {{.uk}}">Aa</span>
+  <span class="min-w-0"><span class="block text-sm font-medium text-gray-900">{{.label}}</span><span class="block truncate text-[11px] text-gray-500">{{.sub}}</span></span>
+</button>
+{{end}}
+
+{{define "modal_password"}}
+<div x-data="gantiPassword" @buka-password.window="buka=true; galat=''" @keydown.escape.window="buka=false">
+  <div x-show="buka" x-cloak class="fixed inset-0 z-[9990] flex items-center justify-center bg-gray-600/50 p-2 sm:p-6" role="dialog" aria-modal="true" aria-labelledby="judulPassword" @click.self="buka=false">
+    <form @submit.prevent="simpan($el)" class="flex w-full max-w-md flex-col rounded-lg border-t-4 border-emerald-600 bg-white shadow-2xl">
+      <div class="flex items-center justify-between rounded-t-lg bg-gradient-to-r from-emerald-50 to-white px-3 py-2">
+        <div class="flex items-center gap-3"><span class="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-100"><i class="fa-solid fa-key text-lg text-emerald-700"></i></span>
+          <h3 id="judulPassword" class="text-sm font-bold text-gray-800">Ubah Password</h3></div>
+        <button type="button" @click="buka=false" class="p-2 text-gray-400 hover:text-emerald-600" aria-label="Tutup"><i class="fa-solid fa-circle-xmark text-xl"></i></button>
+      </div>
+      <div class="space-y-3 p-4">
+        <p x-show="galat" x-text="galat" class="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700"></p>
+        {{template "pw_input" (dict "n" "lama" "label" "Password lama" "ac" "current-password")}}
+        {{template "pw_input" (dict "n" "baru" "label" "Password baru (min. 10 karakter)" "ac" "new-password")}}
+        {{template "pw_input" (dict "n" "ulang" "label" "Ulangi password baru" "ac" "new-password")}}
+        <label class="flex items-center gap-2 text-xs text-gray-600"><input type="checkbox" x-model="lihat" class="accent-emerald-700"> Tampilkan password</label>
+      </div>
+      <div class="flex items-center justify-between gap-2 border-t bg-gradient-to-r from-gray-50 to-emerald-50 px-3 py-2">
+        <span class="hidden items-center text-xs text-gray-500 sm:flex"><i class="fa-solid fa-lock mr-2 text-emerald-600"></i>Disimpan terenkripsi</span>
+        <div class="flex w-full gap-2 sm:w-auto">
+          <button type="button" @click="buka=false" class="w-1/2 rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-500 hover:border-red-200 hover:bg-red-50 hover:text-red-500 sm:w-auto"><i class="fa-solid fa-xmark mr-1.5"></i>Batal</button>
+          <button type="submit" :disabled="kirim" class="inline-flex w-1/2 items-center justify-center rounded-xl bg-gradient-to-r from-emerald-800 to-emerald-700 px-4 py-2 text-xs font-semibold text-white shadow-md shadow-emerald-900/20 hover:from-emerald-700 hover:to-emerald-600 disabled:opacity-60 sm:w-auto"><i class="fa-solid fa-check mr-2 text-emerald-300"></i>Simpan</button>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+{{end}}
+
+{{define "pw_input"}}
+<div>
+  <label for="pw-{{.n}}" class="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-gray-700">{{.label}} <span class="text-red-500">*</span></label>
+  <input id="pw-{{.n}}" name="{{.n}}" :type="lihat ? 'text' : 'password'" required autocomplete="{{.ac}}"
+    class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-xs font-medium text-gray-800 transition-all focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/30">
+</div>
+{{end}}
+
+{{define "eksbadge"}}
+{{if eq . "FINAL"}}<span class="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800"><i class="fa-solid fa-circle-check"></i> Final</span>
+{{else if eq . "DRAFT"}}<span class="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-sky-100 px-2.5 py-0.5 text-[11px] font-semibold text-sky-800"><i class="fa-solid fa-pen"></i> Draft</span>
+{{else}}<span class="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-gray-100 px-2.5 py-0.5 text-[11px] font-semibold text-gray-500"><i class="fa-regular fa-hourglass-half"></i> Belum dibaca</span>{{end}}
+{{end}}
+
+{{define "badge"}}
+{{if eq . "MENUNGGU"}}<span class="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800"><i class="fa-regular fa-clock"></i> Menunggu</span>
+{{else if eq . "DIFOTO"}}<span class="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-sky-100 px-2.5 py-0.5 text-[11px] font-semibold text-sky-800"><i class="fa-solid fa-camera"></i> Sedang difoto</span>
+{{else if eq . "SELESAI"}}<span class="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-green-100 px-2.5 py-0.5 text-[11px] font-semibold text-green-800"><i class="fa-solid fa-circle-check"></i> Selesai</span>
+{{else if eq . "DIBATALKAN"}}<span class="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-gray-200 px-2.5 py-0.5 text-[11px] font-semibold text-gray-600"><i class="fa-solid fa-ban"></i> Dibatalkan</span>
+{{else}}<span class="rounded-full bg-gray-100 px-2.5 py-0.5 text-[11px]">{{.}}</span>{{end}}
+{{end}}
+
+{{define "fwdbadge"}}
+{{if eq . "TERKIRIM"}}<span class="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-green-100 px-2.5 py-0.5 text-[11px] font-semibold text-green-800"><i class="fa-solid fa-circle-check"></i> Terkirim</span>
+{{else if eq . "GAGAL"}}<span class="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-red-100 px-2.5 py-0.5 text-[11px] font-semibold text-red-700"><i class="fa-solid fa-circle-xmark"></i> Gagal</span>
+{{else}}<span class="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800"><i class="fa-regular fa-hourglass-half"></i> Antre</span>{{end}}
+{{end}}
+
+{{/* Dropdown custom. Pakai:
+     {{template "pilih_buka" (dict "w" "w-full sm:w-44" "cari" false)}}<select x-ref="sel" name="x" class="hidden">…</select>{{template "pilih_tutup" "filter"}}
+     varian: filter = abu-abu (toolbar), form = putih (modal) */}}
+{{define "pilih_buka"}}<div class="relative {{.w}}" x-data="pilih({{if .cari}}true{{else}}false{{end}})" @click.outside="buka=false" @keydown.escape.stop="buka=false">{{end}}
+{{define "pilih_tutup"}}
+  <button type="button" x-ref="tombol" @click="toggle()" @keydown.arrow-down.prevent="gerak(1)" @keydown.arrow-up.prevent="gerak(-1)" @keydown.enter.prevent="enter()"
+    :aria-expanded="buka" aria-haspopup="listbox"
+    class="flex w-full items-center justify-between gap-2 rounded-xl border border-gray-200 px-3 py-2.5 text-xs font-medium text-gray-800 transition-all hover:border-gray-300 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 {{if eq . "form"}}bg-white{{else}}bg-gray-50 hover:bg-white focus:bg-white{{end}}">
+    <span class="truncate" x-text="label"></span>
+    <i class="fa-solid fa-chevron-down text-[10px] text-gray-400 transition-transform" :class="buka && 'rotate-180'"></i>
+  </button>
+  <div x-show="buka" x-cloak x-transition.opacity.duration.150ms role="listbox"
+    class="absolute left-0 z-50 mt-1 w-full min-w-max overflow-hidden rounded-xl border border-gray-100 bg-white shadow-lg">
+    <template x-if="cari"><div class="border-b border-gray-100 p-1.5"><div class="relative">
+      <i class="fa-solid fa-magnifying-glass absolute left-2.5 top-1/2 -translate-y-1/2 text-[11px] text-gray-400"></i>
+      <input type="text" x-ref="q" x-model="q" placeholder="Cari..." autocomplete="off" @keydown.arrow-down.prevent="gerak(1)" @keydown.arrow-up.prevent="gerak(-1)" @keydown.enter.prevent="enter()"
+        class="w-full rounded-lg border border-gray-200 py-1.5 pl-7 pr-2 text-xs focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/30"></div></div></template>
+    <div class="max-h-60 overflow-y-auto p-1">
+      <template x-for="(o, i) in tersaring" :key="o.v">
+        <button type="button" @click="ambil(o)" @mouseenter="aktifIdx=i" role="option" :aria-selected="o.v===nilai"
+          class="flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-xs"
+          :class="o.v===nilai ? 'bg-emerald-50 font-semibold text-emerald-800' : (i===aktifIdx ? 'bg-gray-50 text-gray-900' : 'text-gray-700')">
+          <span x-text="o.t"></span><i x-show="o.v===nilai" class="fa-solid fa-check text-[10px] text-emerald-700"></i>
+        </button>
+      </template>
+      <p x-show="!tersaring.length" class="px-3 py-2 text-xs text-gray-400">Tidak ditemukan</p>
+    </div>
+  </div>
+</div>
+{{end}}
+
+{{/* Kartu angka (x-card Clinive): latar emerald-900, angka oranye */}}
+{{define "kartu"}}
+<div class="group rounded-lg bg-emerald-900 shadow transition-transform duration-300 hover:scale-[1.03] sm:rounded-xl {{if .akhir}}bg-gradient-to-r from-emerald-900 to-secondary{{end}}">
+  <div class="flex items-center justify-between gap-2 px-2.5 py-2 sm:px-4 sm:py-3">
+    <div class="min-w-0">
+      <p class="mb-0.5 text-[10px] font-medium leading-tight text-white/90 sm:mb-1 sm:text-xs md:text-sm">{{.judul}}</p>
+      <p class="text-base font-bold leading-5 sm:text-xl sm:leading-7 lg:text-2xl lg:leading-8 {{if .akhir}}text-white{{else}}text-secondary{{end}}">{{.nilai}}{{with .sub}} <span class="text-xs font-medium text-white/80">{{.}}</span>{{end}}</p>
+    </div>
+    <div class="hidden h-10 w-10 flex-shrink-0 items-center justify-center rounded-full sm:flex lg:h-12 lg:w-12 {{if .akhir}}bg-white/20{{else}}bg-emerald-600/20{{end}}">
+      <i class="fa-solid {{.ikon}} text-lg transition-transform duration-300 group-hover:rotate-12 lg:text-xl {{if .akhir}}text-white{{else}}text-secondary{{end}}"></i>
+    </div>
+  </div>
+</div>
+{{end}}

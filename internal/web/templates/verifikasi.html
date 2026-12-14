@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Verifikasi Hasil Radiologi · {{.Cfg.RSNama}}</title>
+<link rel="stylesheet" href="/static/fa/fa.css">
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body class="min-h-screen bg-gray-50 font-sans text-gray-800 antialiased">
+<main class="mx-auto max-w-lg px-4 py-10">
+  <div class="mb-6 text-center">
+    <span class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-primary"><i class="fa-solid fa-x-ray text-2xl text-secondary"></i></span>
+    <h1 class="mt-2 text-lg font-bold text-gray-900">{{.Cfg.RSNama}}</h1>
+    <p class="text-sm text-gray-500">Verifikasi keaslian hasil pemeriksaan radiologi</p>
+  </div>
+  {{with .V}}
+  <div class="rounded-2xl border {{if $.Utuh}}border-green-200{{else}}border-red-200{{end}} bg-white p-6 shadow-sm">
+    {{if $.Utuh}}
+    <div class="rounded-xl bg-green-50 p-4 text-center text-green-800"><i class="fa-solid fa-circle-check text-3xl"></i><br><b class="text-lg">Dokumen asli</b><p class="text-sm">Laporan ini tercatat di sistem dan isinya tidak berubah sejak ditandatangani.</p></div>
+    {{else}}
+    <div class="rounded-xl bg-red-50 p-4 text-center text-red-700"><i class="fa-solid fa-triangle-exclamation text-3xl"></i><br><b class="text-lg">Isi tidak cocok</b><p class="text-sm">Kode terdaftar, tetapi data laporan di sistem berbeda dari saat ditandatangani. Hubungi Instalasi Radiologi.</p></div>
+    {{end}}
+    {{if $.AdaVersiBaru}}<p class="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-800"><i class="fa-solid fa-circle-info mr-1"></i>Sudah ada <b>addendum</b> yang lebih baru untuk pemeriksaan ini. Minta salinan terbaru ke rumah sakit.</p>{{end}}
+    <dl class="mt-5 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+      <dt class="text-gray-500">Kode</dt><dd class="font-mono font-semibold">{{.Kode}}</dd>
+      <dt class="text-gray-500">Pasien</dt><dd>{{$.Nama}}</dd>
+      <dt class="text-gray-500">No. RM</dt><dd class="font-mono">{{$.RM}}</dd>
+      <dt class="text-gray-500">Pemeriksaan</dt><dd>{{.O.PemeriksaanNama}}</dd>
+      <dt class="text-gray-500">No. Accession</dt><dd class="font-mono">{{.O.Accession}}</dd>
+      <dt class="text-gray-500">Versi</dt><dd>{{.E.Versi}}{{if gt .E.Versi 1}} (addendum){{end}}</dd>
+      <dt class="text-gray-500">Ditandatangani</dt><dd>{{tglp .E.FinalAt}}</dd>
+      <dt class="text-gray-500">Dokter</dt><dd>{{.E.DokterNama}}{{if .E.DokterSIP}}<br><span class="text-xs text-gray-500">SIP {{.E.DokterSIP}}</span>{{end}}</dd>
+    </dl>
+    <div class="mt-5 rounded-xl border border-gray-200 bg-gray-50 p-4 text-sm">
+      <b class="text-gray-700">Kesan (cocokkan dengan kertas Anda):</b>
+      <p class="mt-1 whitespace-pre-line">{{.E.Kesan}}</p>
+    </div>
+  </div>
+  {{else}}
+  <div class="rounded-2xl border border-red-200 bg-white p-6 text-center shadow-sm">
+    <i class="fa-solid fa-circle-xmark text-3xl text-red-500"></i><br>
+    <b class="text-lg text-red-700">Kode tidak terdaftar</b>
+    <p class="mt-1 text-sm text-gray-500">Kode <span class="font-mono">{{.Kode}}</span> tidak ditemukan. Pastikan kode diketik benar, atau hubungi Instalasi Radiologi.</p>
+  </div>
+  {{end}}
+  <p class="mt-6 text-center text-xs text-gray-400">Halaman ini hanya menampilkan sebagian data untuk menjaga privasi pasien.</p>
+</main>
+</body>
+</html>

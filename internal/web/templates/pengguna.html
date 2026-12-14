@@ -1,0 +1,231 @@
+{{template "top" .}}
+<div x-data="halPengguna" @keydown.escape.window="modal=null">
+  <div class="mb-4 flex flex-col items-start justify-between gap-3 sm:mb-6 sm:flex-row sm:items-center lg:mb-4">
+    {{template "pagehead" (dict "ikon" "fa-users-gear" "judul" "Pengguna" "sub" "Kelola akun dashboard dan hak aksesnya")}}
+    <button type="button" @click="tambah()" class="inline-flex items-center justify-center whitespace-nowrap rounded-lg bg-primary px-3 py-2 text-xs font-medium text-white transition-transform duration-300 hover:scale-105 hover:bg-primary-light focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 sm:px-4">
+      <i class="fa-solid fa-user-plus mr-1.5"></i>Tambah <span class="hidden sm:inline">&nbsp;Pengguna</span>
+    </button>
+  </div>
+
+  <div class="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-4">
+    {{template "kartu" (dict "judul" "Akun aktif" "nilai" (index .Jml "aktif") "sub" (printf "dari %d" (index .Jml "total")) "ikon" "fa-users")}}
+    {{template "kartu" (dict "judul" "Radiografer" "nilai" (index .Jml "RADIOGRAFER") "ikon" "fa-x-ray")}}
+    {{template "kartu" (dict "judul" "Dokter radiologi" "nilai" (index .Jml "DOKTER") "ikon" "fa-user-doctor")}}
+    {{template "kartu" (dict "judul" "Admin" "nilai" (index .Jml "ADMIN") "ikon" "fa-user-shield" "akhir" true)}}
+  </div>
+
+  <div class="mt-4 rounded-lg border border-gray-200 bg-white py-4 shadow-sm">
+    <div class="border-b border-gray-200 px-3 pb-3 sm:px-4 sm:pb-4 md:px-6">
+      <div class="flex flex-col items-start justify-between gap-3 lg:flex-row lg:items-center">
+        <h3 class="text-base font-medium text-gray-900">Data Pengguna</h3>
+        <div class="flex w-full flex-col gap-2 sm:flex-row sm:items-center sm:gap-3 lg:w-auto">
+          <div class="relative min-w-0 flex-grow lg:w-72">
+            <input type="search" x-model="fq" placeholder="Cari nama atau username..." autocomplete="off" aria-label="Cari pengguna"
+              class="w-full rounded-lg border border-gray-200 bg-gray-50 py-2.5 pl-9 pr-3 text-xs font-medium text-gray-800 transition-all focus:border-emerald-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30">
+            <i class="fa-solid fa-magnifying-glass pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-emerald-600"></i>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 sm:flex-shrink-0 sm:flex-nowrap sm:gap-3">
+            {{template "pilih_buka" (dict "w" "min-w-0 flex-1 sm:w-44 sm:flex-none")}}
+            <select x-ref="sel" x-model="fRole" class="hidden" aria-label="Peran">
+              <option value="">Semua peran</option>
+              {{range .Roles}}<option value="{{.Kode}}">{{.Nama}}</option>{{end}}
+            </select>
+            {{template "pilih_tutup" "filter"}}
+            {{template "pilih_buka" (dict "w" "min-w-0 flex-1 sm:w-36 sm:flex-none")}}
+            <select x-ref="sel" x-model="fStatus" class="hidden" aria-label="Status">
+              <option value="">Semua status</option>
+              <option value="1">Aktif</option>
+              <option value="0">Nonaktif</option>
+            </select>
+            {{template "pilih_tutup" "filter"}}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    {{/* desktop: tabel */}}
+    <div class="hidden overflow-x-auto md:block">
+    <table class="min-w-full divide-y divide-gray-200">
+      <thead class="bg-gray-50">
+        <tr class="text-left text-xs font-medium uppercase tracking-wider text-gray-500">
+          <th class="px-4 py-2 lg:px-6 lg:py-3">Pengguna</th><th class="px-4 py-2 lg:px-6 lg:py-3">Peran</th>
+          <th class="px-4 py-2 lg:px-6 lg:py-3">No SIP</th><th class="px-4 py-2 text-center lg:px-6 lg:py-3">Status</th>
+          <th class="px-4 py-2 lg:px-6 lg:py-3">Login terakhir</th><th class="px-4 py-2 text-center lg:px-6 lg:py-3">Aksi</th></tr>
+      </thead>
+      <tbody class="divide-y divide-gray-200 bg-white text-xs">
+      {{range .Users}}
+        <tr class="hover:bg-emerald-50/40 {{if not .Aktif}}bg-gray-50/70{{end}}" {{template "u_data" (dict "u" . "saya" $.User)}} x-show="cocok($el)">
+          <td class="px-4 py-3 lg:px-6">{{template "u_nama" (dict "u" . "saya" $.User)}}</td>
+          <td class="px-4 py-3 lg:px-6">{{template "rolebadge" .Role}}</td>
+          <td class="px-4 py-3 text-gray-600 lg:px-6">{{if .SIP}}{{.SIP}}{{else}}<span class="text-gray-300">—</span>{{end}}</td>
+          <td class="px-4 py-3 text-center lg:px-6">{{template "aktifbadge" .Aktif}}</td>
+          <td class="whitespace-nowrap px-4 py-3 text-gray-500 lg:px-6">{{if .LoginTerakhir}}{{tglp .LoginTerakhir}}{{else}}<span class="text-gray-300">belum pernah</span>{{end}}</td>
+          <td class="px-4 py-3 lg:px-6"><div class="flex items-center justify-center gap-1">{{template "u_aksi" (dict "u" . "saya" $.User)}}</div></td>
+        </tr>
+      {{end}}
+        <tr x-show="kosong" x-cloak><td colspan="6" class="px-4 py-10 text-center text-gray-400"><i class="fa-regular fa-folder-open text-3xl"></i><p class="mt-2 text-sm">Tidak ada pengguna untuk filter ini</p></td></tr>
+      </tbody>
+    </table>
+    </div>
+
+    {{/* HP: kartu */}}
+    <div class="divide-y divide-gray-100 md:hidden">
+      {{range .Users}}
+      <div class="px-3 py-3 {{if not .Aktif}}bg-gray-50/70{{end}}" {{template "u_data" (dict "u" . "saya" $.User)}} x-show="cocok($el)">
+        <div class="flex items-start justify-between gap-2">
+          {{template "u_nama" (dict "u" . "saya" $.User)}}
+          {{template "aktifbadge" .Aktif}}
+        </div>
+        <div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500">
+          {{template "rolebadge" .Role}}
+          {{if .SIP}}<span><i class="fa-regular fa-id-card mr-1"></i>{{.SIP}}</span>{{end}}
+          <span><i class="fa-regular fa-clock mr-1"></i>{{if .LoginTerakhir}}{{tglp .LoginTerakhir}}{{else}}belum pernah login{{end}}</span>
+        </div>
+        <div class="mt-2 flex items-center gap-1">{{template "u_aksi" (dict "u" . "saya" $.User)}}</div>
+      </div>
+      {{end}}
+      <div x-show="kosong" x-cloak class="px-3 py-8 text-center text-gray-400"><i class="fa-regular fa-folder-open text-2xl"></i><p class="mt-2 text-xs">Tidak ada pengguna untuk filter ini</p></div>
+    </div>
+    <div class="border-t border-gray-200 bg-gray-50 px-3 py-3 text-xs text-gray-700 sm:px-4 md:px-6">Menampilkan <span class="font-medium" x-text="tampil">{{len .Users}}</span> dari {{len .Users}} pengguna</div>
+  </div>
+
+  <!-- modal tambah / ubah -->
+  <div x-show="modal==='form'" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-gray-600/50 p-2 sm:p-6" role="dialog" aria-modal="true" aria-labelledby="judulPengguna">
+    <form @submit.prevent="simpan($el)" @click.outside="modal=null" class="flex max-h-[calc(100dvh-1rem)] w-full max-w-2xl flex-col rounded-lg border-t-4 border-teal-500 bg-white shadow-2xl sm:max-h-[calc(100dvh-3rem)]">
+      <div class="flex shrink-0 items-center justify-between rounded-t-lg bg-gradient-to-r from-teal-50 to-blue-50 px-3 py-2">
+        <div class="flex items-center gap-3"><span class="flex h-10 w-10 items-center justify-center rounded-full bg-teal-100"><i class="fa-solid text-lg text-teal-600" :class="f.baru ? 'fa-user-plus' : 'fa-user-pen'"></i></span>
+          <h3 id="judulPengguna" class="text-sm font-bold text-gray-800" x-text="f.baru ? 'Tambah Pengguna' : 'Ubah Pengguna'"></h3></div>
+        <button type="button" @click="modal=null" class="p-2 text-gray-400 hover:text-teal-500" aria-label="Tutup"><i class="fa-solid fa-circle-xmark text-xl"></i></button>
+      </div>
+      <div class="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
+        <p x-show="galat" x-text="galat" role="alert" class="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700"></p>
+        <div class="grid grid-cols-1 gap-x-4 sm:grid-cols-2">
+          <div class="mb-3">
+            <label for="f-username" class="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-gray-700">Username <span class="text-red-500">*</span></label>
+            <input id="f-username" name="username" x-model="f.username" :readonly="!f.baru" required autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="32"
+              class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-xs font-medium text-gray-800 read-only:bg-gray-100 read-only:text-gray-500 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/30">
+            <p class="mt-1 text-[11px] text-gray-400" x-text="f.baru ? 'Huruf kecil/angka, dipakai saat login' : 'Username tidak bisa diubah'"></p>
+          </div>
+          <div class="mb-3">
+            <label for="f-nama" class="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-gray-700">Nama lengkap <span class="text-red-500">*</span></label>
+            <input id="f-nama" name="nama" x-model="f.nama" required autocomplete="off" maxlength="100"
+              class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-xs font-medium text-gray-800 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/30">
+            <p class="mt-1 text-[11px] text-gray-400">Untuk dokter, tulis lengkap dengan gelar (tampil di laporan)</p>
+          </div>
+          <div class="mb-3 sm:col-span-2">
+            <span class="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-gray-700">Peran <span class="text-red-500">*</span></span>
+            <div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
+              {{range .Roles}}
+              <label class="flex cursor-pointer items-start gap-2.5 rounded-lg border border-gray-200 px-3 py-2.5 has-[:checked]:border-emerald-500 has-[:checked]:bg-emerald-50 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-emerald-500/30">
+                <input type="radio" name="role" value="{{.Kode}}" x-model="f.role" class="sr-only">
+                <i class="fa-solid {{.Ikon}} mt-0.5 w-4 text-center text-primary"></i>
+                <span><span class="block text-xs font-semibold text-gray-800">{{.Nama}}</span><span class="block text-[11px] text-gray-500">{{.Ket}}</span></span>
+              </label>
+              {{end}}
+            </div>
+          </div>
+          <div class="mb-3 sm:col-span-2" x-show="f.role==='DOKTER' || f.sip">
+            <label for="f-sip" class="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-gray-700">No SIP</label>
+            <input id="f-sip" name="sip" x-model="f.sip" autocomplete="off" maxlength="60"
+              class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-xs font-medium text-gray-800 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/30">
+            <p class="mt-1 text-[11px] text-gray-400">Tampil di bawah tanda tangan laporan ekspertise</p>
+          </div>
+          <template x-if="f.baru">
+            <div class="contents">
+              {{template "u_pw" (dict "n" "password" "label" "Password (min. 10 karakter)")}}
+              {{template "u_pw" (dict "n" "ulang" "label" "Ulangi password")}}
+              <label class="-mt-1 mb-2 flex items-center gap-2 text-xs text-gray-600 sm:col-span-2"><input type="checkbox" x-model="lihat" class="accent-emerald-700"> Tampilkan password</label>
+            </div>
+          </template>
+          <template x-if="!f.baru">
+            <label class="mb-1 flex items-center justify-between gap-3 rounded-lg border border-gray-200 px-3 py-2.5 sm:col-span-2" :class="f.saya && 'opacity-60'">
+              <span><span class="block text-xs font-semibold text-gray-800">Akun aktif</span><span class="block text-[11px] text-gray-500" x-text="f.saya ? 'Akun Anda sendiri selalu aktif' : 'Nonaktif = tidak bisa login, riwayat tetap tersimpan'"></span></span>
+              <input type="checkbox" x-model="f.aktif" :disabled="f.saya" class="peer sr-only">
+              <span class="relative h-6 w-11 shrink-0 rounded-full bg-gray-300 transition peer-checked:bg-emerald-600 peer-focus-visible:ring-2 peer-focus-visible:ring-emerald-500/40 after:absolute after:left-0.5 after:top-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow after:transition peer-checked:after:translate-x-5"></span>
+            </label>
+          </template>
+        </div>
+      </div>
+      <div class="flex shrink-0 items-center justify-between gap-2 rounded-b-lg border-t bg-gradient-to-r from-gray-50 to-teal-50 px-3 py-2">
+        <span class="hidden items-center text-xs text-gray-500 sm:flex"><i class="fa-solid fa-clipboard-check mr-2 text-emerald-600"></i>Setiap perubahan tercatat di audit</span>
+        <div class="flex w-full gap-2 sm:w-auto">
+          <button type="button" @click="modal=null" class="w-1/2 rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-500 hover:border-red-200 hover:bg-red-50 hover:text-red-500 sm:w-auto"><i class="fa-solid fa-xmark mr-1.5"></i>Batal</button>
+          <button type="submit" :disabled="kirim" class="inline-flex w-1/2 items-center justify-center rounded-xl bg-gradient-to-r from-emerald-800 to-emerald-700 px-4 py-2 text-xs font-semibold text-white shadow-md shadow-emerald-900/20 hover:from-emerald-700 hover:to-emerald-600 disabled:opacity-60 sm:w-auto"><i class="fa-solid mr-2 text-emerald-300" :class="kirim ? 'fa-spinner fa-spin' : 'fa-check'"></i>Simpan</button>
+        </div>
+      </div>
+    </form>
+  </div>
+
+  <!-- modal reset password -->
+  <div x-show="modal==='pw'" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-gray-600/50 p-2 sm:p-6" role="dialog" aria-modal="true" aria-labelledby="judulReset">
+    <form @submit.prevent="simpan($el)" @click.outside="modal=null" class="flex w-full max-w-md flex-col rounded-lg border-t-4 border-amber-500 bg-white shadow-2xl">
+      <div class="flex items-center justify-between rounded-t-lg bg-gradient-to-r from-amber-50 to-white px-3 py-2">
+        <div class="flex items-center gap-3"><span class="flex h-10 w-10 items-center justify-center rounded-full bg-amber-100"><i class="fa-solid fa-key text-lg text-amber-600"></i></span>
+          <div><h3 id="judulReset" class="text-sm font-bold text-gray-800">Reset Password</h3><p class="text-[11px] text-gray-500" x-text="f.nama + ' (' + f.username + ')'"></p></div></div>
+        <button type="button" @click="modal=null" class="p-2 text-gray-400 hover:text-amber-600" aria-label="Tutup"><i class="fa-solid fa-circle-xmark text-xl"></i></button>
+      </div>
+      <div class="p-4">
+        <p x-show="galat" x-text="galat" role="alert" class="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700"></p>
+        <p class="mb-3 flex items-start gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800"><i class="fa-solid fa-circle-info mt-0.5"></i>Sampaikan password baru langsung ke penggunanya. Sesi login lamanya otomatis keluar.</p>
+        <template x-if="modal==='pw'"><div>
+          {{template "u_pw" (dict "n" "password" "label" "Password baru (min. 10 karakter)")}}
+          {{template "u_pw" (dict "n" "ulang" "label" "Ulangi password baru")}}
+        </div></template>
+        <div class="flex items-center justify-between">
+          <label class="flex items-center gap-2 text-xs text-gray-600"><input type="checkbox" x-model="lihat" class="accent-emerald-700"> Tampilkan</label>
+          <button type="button" @click="acakPw($root)" class="text-xs font-medium text-primary hover:text-secondary"><i class="fa-solid fa-dice mr-1"></i>Buat acak</button>
+        </div>
+      </div>
+      <div class="flex items-center justify-end gap-2 border-t bg-gradient-to-r from-gray-50 to-amber-50 px-3 py-2">
+        <button type="button" @click="modal=null" class="w-1/2 rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-500 hover:border-red-200 hover:bg-red-50 hover:text-red-500 sm:w-auto"><i class="fa-solid fa-xmark mr-1.5"></i>Batal</button>
+        <button type="submit" :disabled="kirim" class="inline-flex w-1/2 items-center justify-center rounded-xl bg-amber-500 px-4 py-2 text-xs font-semibold text-white shadow-md hover:bg-amber-600 disabled:opacity-60 sm:w-auto"><i class="fa-solid mr-2" :class="kirim ? 'fa-spinner fa-spin' : 'fa-key'"></i>Reset</button>
+      </div>
+    </form>
+  </div>
+</div>
+{{template "bottom" .}}
+
+{{define "u_data"}}data-username="{{.u.Username}}" data-nama="{{.u.Nama}}" data-role="{{.u.Role}}" data-sip="{{.u.SIP}}" data-aktif="{{if .u.Aktif}}1{{else}}0{{end}}" data-saya="{{if eq .u.Username .saya}}1{{end}}"{{end}}
+
+{{define "u_nama"}}
+<div class="flex min-w-0 items-center gap-2.5">
+  <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold {{if .u.Aktif}}bg-emerald-100 text-emerald-800{{else}}bg-gray-200 text-gray-500{{end}}">{{inisial .u.Nama}}</span>
+  <div class="min-w-0">
+    <p class="truncate text-sm font-semibold {{if .u.Aktif}}text-gray-900{{else}}text-gray-500{{end}}">{{.u.Nama}}{{if eq .u.Username .saya}} <span class="ml-1 rounded-full bg-secondary/15 px-2 py-0.5 text-[10px] font-semibold text-secondary">Anda</span>{{end}}</p>
+    <p class="truncate font-mono text-xs text-gray-500">@{{.u.Username}}</p>
+  </div>
+</div>
+{{end}}
+
+{{define "u_aksi"}}
+{{$saya := eq .u.Username .saya}}
+<button type="button" @click="ubah($el)" title="Ubah" aria-label="Ubah {{.u.Nama}}" class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-primary hover:bg-emerald-50"><i class="fa-solid fa-pen-to-square"></i></button>
+{{if not $saya}}
+<button type="button" @click="resetPw($el)" title="Reset password" aria-label="Reset password {{.u.Nama}}" class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-amber-600 hover:bg-amber-50"><i class="fa-solid fa-key"></i></button>
+{{if .u.Aktif}}
+<button type="button" @click="status($el, false)" title="Nonaktifkan" aria-label="Nonaktifkan {{.u.Nama}}" class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100"><i class="fa-solid fa-user-slash"></i></button>
+{{else}}
+<button type="button" @click="status($el, true)" title="Aktifkan" aria-label="Aktifkan {{.u.Nama}}" class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-emerald-600 hover:bg-emerald-50"><i class="fa-solid fa-user-check"></i></button>
+{{end}}
+<button type="button" @click="hapus($el, {{.u.JmlEkspertise}})" title="Hapus" aria-label="Hapus {{.u.Nama}}" class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-red-500 hover:bg-red-50"><i class="fa-solid fa-trash-can"></i></button>
+{{end}}
+{{end}}
+
+{{define "u_pw"}}
+<div class="mb-3">
+  <label for="u-{{.n}}" class="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-gray-700">{{.label}} <span class="text-red-500">*</span></label>
+  <input id="u-{{.n}}" name="{{.n}}" :type="lihat ? 'text' : 'password'" required minlength="10" maxlength="72" autocomplete="new-password"
+    class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-xs font-medium text-gray-800 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/30">
+</div>
+{{end}}
+
+{{define "rolebadge"}}
+{{if eq . "ADMIN"}}<span class="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-violet-100 px-2.5 py-0.5 text-[11px] font-semibold text-violet-800"><i class="fa-solid fa-user-shield"></i> Admin</span>
+{{else if eq . "DOKTER"}}<span class="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-sky-100 px-2.5 py-0.5 text-[11px] font-semibold text-sky-800"><i class="fa-solid fa-user-doctor"></i> Dokter</span>
+{{else}}<span class="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800"><i class="fa-solid fa-x-ray"></i> Radiografer</span>{{end}}
+{{end}}
+
+{{define "aktifbadge"}}
+{{if .}}<span class="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-green-100 px-2.5 py-0.5 text-[11px] font-semibold text-green-800"><i class="fa-solid fa-circle text-[6px]"></i> Aktif</span>
+{{else}}<span class="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-gray-200 px-2.5 py-0.5 text-[11px] font-semibold text-gray-600"><i class="fa-solid fa-ban"></i> Nonaktif</span>{{end}}
+{{end}}

@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ekspertise {{.B.O.Accession}} · {{.B.O.Nama}}</title>
+<style>
+  @page { size: A4; margin: 16mm 16mm 18mm; }
+  * { box-sizing: border-box; }
+  body { font-family: "Segoe UI", Arial, sans-serif; color: #111827; font-size: 12.5px; line-height: 1.55; margin: 0; background: #f1f5f9; }
+  .kertas { background: #fff; max-width: 210mm; margin: 16px auto; padding: 16mm; box-shadow: 0 2px 12px #0002; position: relative; }
+  .kop { display: flex; align-items: center; gap: 14px; border-bottom: 3px double #111827; padding-bottom: 10px; margin-bottom: 14px; }
+  .kop .logo { width: 52px; height: 52px; border-radius: 10px; background: #0284c7; color: #fff; display: grid; place-items: center; font-size: 28px; }
+  .kop h1 { margin: 0; font-size: 18px; letter-spacing: .5px; }
+  .kop p { margin: 0; color: #475569; font-size: 11.5px; }
+  h2 { text-align: center; font-size: 15px; letter-spacing: 2px; margin: 4px 0 14px; }
+  table.id { width: 100%; border-collapse: collapse; margin-bottom: 14px; }
+  table.id td { padding: 3px 6px; vertical-align: top; }
+  table.id td.k { color: #475569; width: 18%; white-space: nowrap; }
+  .bagian { margin-bottom: 12px; }
+  .bagian b { display: block; margin-bottom: 2px; }
+  .isi { white-space: pre-line; }
+  .versi { border-top: 1px solid #cbd5e1; padding-top: 10px; margin-top: 14px; }
+  .addendum { background: #fffbeb; border: 1px solid #fcd34d; padding: 10px 12px; border-radius: 6px; }
+  .ttd { margin-top: 26px; display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; }
+  .qr { display: flex; gap: 10px; align-items: center; font-size: 10.5px; color: #475569; max-width: 300px; }
+  .qr img { width: 92px; height: 92px; image-rendering: pixelated; }
+  .qr .kode { font-family: monospace; font-size: 12px; font-weight: 700; color: #111827; letter-spacing: 1px; }
+  .ttd > div:last-child { text-align: center; min-width: 230px; }
+  .ttd .nama { margin-top: 48px; font-weight: 700; text-decoration: underline; }
+  .kaki { margin-top: 24px; font-size: 10.5px; color: #64748b; border-top: 1px solid #e2e8f0; padding-top: 6px; }
+  .draft { position: absolute; inset: 0; display: grid; place-items: center; font-size: 110px; font-weight: 800; color: #ef44441f; transform: rotate(-30deg); pointer-events: none; }
+  .aksi { text-align: center; margin: 12px; }
+  .aksi button { font: inherit; padding: 8px 20px; border-radius: 8px; border: 0; background: #059669; color: #fff; font-weight: 600; cursor: pointer; }
+  @media print { body { background: #fff; } .kertas { box-shadow: none; margin: 0; padding: 0; max-width: none; } .aksi { display: none; } }
+</style>
+</head>
+<body>
+<div class="aksi"><button onclick="window.print()">🖨️ Cetak / simpan PDF</button></div>
+{{$o := .B.O}}
+<div class="kertas">
+  {{if not .B.Final}}<div class="draft">BELUM FINAL</div>{{end}}
+  <div class="kop">
+    <div class="logo">🩻</div>
+    <div><h1>{{.Cfg.RSNama}}</h1><p>{{.Cfg.RSAlamat}}</p><p>Instalasi Radiologi</p></div>
+  </div>
+  <h2>HASIL PEMERIKSAAN RADIOLOGI</h2>
+  <table class="id">
+    <tr><td class="k">Nama</td><td>: <b>{{$o.Nama}}</b></td><td class="k">No. RM</td><td>: {{$o.NoRM}}</td></tr>
+    <tr><td class="k">Tgl lahir</td><td>: {{lahir $o.TglLahir}}</td><td class="k">Jenis kelamin</td><td>: {{jk $o.JK}}</td></tr>
+    <tr><td class="k">Pemeriksaan</td><td>: {{$o.PemeriksaanNama}} ({{$o.Modalitas}})</td><td class="k">No. Accession</td><td>: {{$o.Accession}}</td></tr>
+    <tr><td class="k">Dokter pengirim</td><td>: {{$o.DokterPengirim}}</td><td class="k">Tgl pemeriksaan</td><td>: {{tglp $o.SelesaiAt}}</td></tr>
+    <tr><td class="k">No. registrasi</td><td>: {{$o.NoRegistrasi}}</td><td></td><td></td></tr>
+  </table>
+
+  {{range $i, $e := .B.Final}}
+  <div class="{{if gt $e.Versi 1}}versi addendum{{end}}">
+    {{if gt $e.Versi 1}}<b>ADDENDUM {{$e.Versi}}</b> <span style="color:#64748b">({{tglp $e.FinalAt}})</span>{{end}}
+    {{if $e.Temuan}}<div class="bagian"><b>Temuan:</b><div class="isi">{{$e.Temuan}}</div></div>{{end}}
+    <div class="bagian"><b>Kesan:</b><div class="isi">{{$e.Kesan}}</div></div>
+    {{if $e.Saran}}<div class="bagian"><b>Saran:</b><div class="isi">{{$e.Saran}}</div></div>{{end}}
+  </div>
+  {{else}}
+  <p style="text-align:center;color:#64748b;margin:40px 0">Ekspertise belum difinalkan.</p>
+  {{end}}
+
+  {{with .B.Final}}{{$last := index . (len . | dec)}}
+  <div class="ttd">
+    {{if $.QR}}<div class="qr"><img src="{{$.QR}}" alt="QR verifikasi"><div>Pindai untuk cek keaslian<br>Kode: <span class="kode">{{$.Kode}}</span><br><span style="word-break:break-all">{{$.VerURL}}</span></div></div>{{else}}<span></span>{{end}}
+    <div>
+    {{tglp $last.FinalAt}}<br>Dokter Spesialis Radiologi
+    <div class="nama">{{$last.DokterNama}}</div>
+    {{if $last.DokterSIP}}SIP. {{$last.DokterSIP}}{{end}}
+  </div></div>
+  {{end}}
+  <div class="kaki">Dokumen ini dibuat oleh sistem Bridge Radiologi · dicetak {{tgl .Dicetak}} · Hasil ini perlu dikorelasikan dengan klinis.</div>
+</div>
+</body>
+</html>

@@ -1,0 +1,114 @@
+{{template "top" .}}
+<div class="mb-4 flex flex-col items-start justify-between gap-3 sm:mb-6 sm:flex-row sm:items-center lg:mb-4">
+  {{template "pagehead" (dict "ikon" "fa-chart-pie" "judul" "Dashboard" "sub" (printf "Rekap pelayanan radiologi · %s" .P.Label))}}
+  <nav class="flex w-full items-center gap-0.5 rounded-lg bg-gray-100 p-1 sm:w-auto" aria-label="Periode">
+    {{range $k := .Periodes}}
+    <a href="/?p={{$k.Kode}}" class="flex-1 whitespace-nowrap rounded-md px-3 py-1.5 text-center text-xs font-medium transition-colors sm:flex-none {{if eq $k.Kode $.P.Kode}}bg-white text-primary shadow-sm{{else}}text-gray-600 hover:text-primary{{end}}" {{if eq $k.Kode $.P.Kode}}aria-current="page"{{end}}>{{$k.Label}}</a>
+    {{end}}
+  </nav>
+</div>
+
+{{/* angka utama */}}
+<div class="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-4">
+  {{template "kartu" (dict "judul" "Order masuk" "nilai" .R.Order "sub" (printf "%d batal" .R.Batal) "ikon" "fa-clipboard-list")}}
+  {{template "kartu" (dict "judul" "Selesai difoto" "nilai" .R.Selesai "sub" (printf "%d proses" (tambah .R.Menunggu .R.Difoto)) "ikon" "fa-x-ray")}}
+  {{template "kartu" (dict "judul" "Sudah dibaca dokter" "nilai" .R.Dibaca "ikon" "fa-file-signature")}}
+  <a href="/baca" class="block rounded-xl focus:outline-none focus:ring-2 focus:ring-secondary">{{template "kartu" (dict "judul" "Menunggu dibaca (semua)" "nilai" .AntriTotal "ikon" "fa-hourglass-half" "akhir" true)}}</a>
+</div>
+
+{{/* waktu tunggu & perhatian */}}
+<div class="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3 lg:grid-cols-4">
+  <div class="rounded-lg border border-gray-200 bg-white p-3 shadow-sm sm:p-4">
+    <p class="flex items-center gap-2 text-xs font-medium text-gray-500"><i class="fa-solid fa-stopwatch text-emerald-600"></i>Waktu tunggu hasil (median)</p>
+    <p class="mt-1 text-xl font-bold text-gray-900">{{lama .R.TungguMedian}}</p>
+    <p class="text-[11px] text-gray-500">rata-rata {{lama .R.TungguRata}} · {{.R.TungguDihitung}} pasien</p>
+  </div>
+  <div class="rounded-lg border border-gray-200 bg-white p-3 shadow-sm sm:p-4">
+    <p class="flex items-center gap-2 text-xs font-medium text-gray-500"><i class="fa-solid fa-circle-check text-emerald-600"></i>Hasil ≤ 3 jam</p>
+    <p class="mt-1 text-xl font-bold text-gray-900">{{persen .R.TungguTepat .R.TungguDihitung}}</p>
+    <div class="mt-1.5 h-1.5 overflow-hidden rounded-full bg-gray-100"><div class="h-full rounded-full bg-emerald-500" style="width: {{pctf .R.TungguTepat .R.TungguDihitung}}%"></div></div>
+    <p class="mt-1 text-[11px] text-gray-500">{{.R.TungguTepat}} dari {{.R.TungguDihitung}} pasien</p>
+  </div>
+  <a href="/laporan?jenis=spm" class="group rounded-lg border border-gray-200 bg-white p-3 shadow-sm hover:border-emerald-300 sm:p-4">
+    <p class="flex items-center gap-2 text-xs font-medium text-gray-500"><i class="fa-solid fa-lungs text-emerald-600"></i>SPM thorax foto (rata-rata)</p>
+    <p class="mt-1 flex items-center gap-2 text-xl font-bold text-gray-900">{{lama .R.ThoraxRata}}
+      {{if .R.ThoraxRata}}{{if le (deref64 .R.ThoraxRata) 180.0}}<span class="rounded-full bg-green-100 px-2 py-0.5 text-[10px] font-semibold text-green-800">Memenuhi</span>{{else}}<span class="rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-semibold text-red-700">Belum memenuhi</span>{{end}}{{end}}</p>
+    <p class="text-[11px] text-gray-500">standar ≤ 3 jam · {{.R.ThoraxDihitung}} pasien <i class="fa-solid fa-arrow-right ml-0.5 text-[10px] opacity-0 transition-opacity group-hover:opacity-100"></i></p>
+  </a>
+  <div class="rounded-lg border border-gray-200 bg-white p-3 shadow-sm sm:p-4">
+    <p class="flex items-center gap-2 text-xs font-medium text-gray-500"><i class="fa-solid fa-triangle-exclamation text-amber-500"></i>Perlu perhatian</p>
+    <a href="/nyasar" class="mt-1.5 flex items-center justify-between rounded-md px-1 py-0.5 text-sm hover:bg-gray-50"><span class="text-gray-700">Gambar nyasar</span><span class="font-bold {{if .Stats.Nyasar}}text-amber-600{{else}}text-gray-400{{end}}">{{.Stats.Nyasar}}</span></a>
+    <a href="/log" class="flex items-center justify-between rounded-md px-1 py-0.5 text-sm hover:bg-gray-50"><span class="text-gray-700">Kirim SIMRS gagal</span><span class="font-bold {{if .Stats.WebhookGagal}}text-red-600{{else}}text-gray-400{{end}}">{{.Stats.WebhookGagal}}</span></a>
+  </div>
+</div>
+
+<div class="mt-4 grid grid-cols-1 gap-3 lg:grid-cols-3">
+  {{/* grafik 14 hari */}}
+  <section class="rounded-lg border border-gray-200 bg-white p-3 shadow-sm sm:p-4 lg:col-span-2" aria-labelledby="judulGrafik">
+    <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+      <h2 id="judulGrafik" class="text-sm font-semibold text-gray-900">Order 14 hari terakhir</h2>
+      <div class="flex items-center gap-3 text-[11px] text-gray-500">
+        <span class="flex items-center gap-1"><span class="h-2.5 w-2.5 rounded-sm bg-emerald-600"></span>Selesai</span>
+        <span class="flex items-center gap-1"><span class="h-2.5 w-2.5 rounded-sm bg-amber-400"></span>Proses</span>
+        <span class="flex items-center gap-1"><span class="h-2.5 w-2.5 rounded-sm bg-gray-300"></span>Batal</span>
+      </div>
+    </div>
+    <div class="flex h-44 items-end gap-1 border-b border-gray-200 sm:gap-1.5" role="img" aria-label="Grafik jumlah order per hari selama 14 hari terakhir">
+      {{range .Bars}}
+      <div class="group relative flex h-full flex-1 flex-col justify-end" title="{{.Tgl}}: {{.Total}} order ({{.Selesai}} selesai, {{.Proses}} proses, {{.Batal}} batal)">
+        {{if .Total}}<span class="mb-0.5 text-center text-[10px] font-semibold text-gray-600">{{.Total}}</span>{{end}}
+        <div class="flex flex-col-reverse overflow-hidden rounded-t {{if .HariIni}}ring-2 ring-secondary/40{{end}}" style="height: {{tinggi .}}%">
+          <div class="bg-emerald-600" style="height: {{rasio .Selesai .Total}}%"></div>
+          <div class="bg-amber-400" style="height: {{rasio .Proses .Total}}%"></div>
+          <div class="bg-gray-300" style="height: {{rasio .Batal .Total}}%"></div>
+        </div>
+      </div>
+      {{end}}
+    </div>
+    <div class="mt-1 flex gap-1 sm:gap-1.5">{{range .Bars}}<span class="flex-1 text-center text-[10px] {{if .HariIni}}font-bold text-secondary{{else}}text-gray-400{{end}}">{{.Label}}</span>{{end}}</div>
+  </section>
+
+  {{/* per modalitas */}}
+  <section class="rounded-lg border border-gray-200 bg-white p-3 shadow-sm sm:p-4" aria-labelledby="judulModalitas">
+    <h2 id="judulModalitas" class="mb-3 text-sm font-semibold text-gray-900">Per modalitas <span class="hidden font-normal text-gray-400 sm:inline">· {{.P.Label}}</span></h2>
+    {{range .Modalitas}}{{template "barbaris" .}}{{else}}{{template "kosong" "Belum ada order"}}{{end}}
+  </section>
+</div>
+
+<div class="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-2">
+  <section class="rounded-lg border border-gray-200 bg-white p-3 shadow-sm sm:p-4" aria-labelledby="judulTop">
+    <div class="mb-3 flex items-center justify-between">
+      <h2 id="judulTop" class="text-sm font-semibold text-gray-900">Pemeriksaan terbanyak <span class="hidden font-normal text-gray-400 sm:inline">· {{.P.Label}}</span></h2>
+      <a href="/laporan?jenis=pemeriksaan" class="text-xs font-medium text-primary hover:text-secondary">Semua <i class="fa-solid fa-arrow-right text-[10px]"></i></a>
+    </div>
+    {{range .Pemeriksaan}}{{template "barbaris" .}}{{else}}{{template "kosong" "Belum ada order"}}{{end}}
+  </section>
+
+  <section class="rounded-lg border border-gray-200 bg-white p-3 shadow-sm sm:p-4" aria-labelledby="judulAntri">
+    <div class="mb-2 flex items-center justify-between">
+      <h2 id="judulAntri" class="text-sm font-semibold text-gray-900">Antrian baca terlama</h2>
+      <a href="/baca" class="text-xs font-medium text-primary hover:text-secondary">Buka antrian ({{.AntriTotal}}) <i class="fa-solid fa-arrow-right text-[10px]"></i></a>
+    </div>
+    <ul class="divide-y divide-gray-100">
+    {{range .Antri}}
+      <li><a href="/baca/{{.Accession}}" class="flex items-center justify-between gap-3 rounded-md px-1 py-2 hover:bg-emerald-50/50">
+        <span class="min-w-0"><span class="block truncate text-sm font-medium text-gray-900">{{.Nama}}</span>
+          <span class="block truncate text-xs text-gray-500">{{.PemeriksaanNama}} · RM {{.NoRM}}{{if .AdaDraft}} · <span class="text-sky-700">ada draf</span>{{end}}</span></span>
+        <span class="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold {{if gt (menitSejak .GambarAt) 180.0}}bg-red-100 text-red-700{{else}}bg-amber-100 text-amber-800{{end}}"><i class="fa-regular fa-clock mr-1"></i>{{sejak .GambarAt}}</span>
+      </a></li>
+    {{else}}
+      <li class="py-6 text-center text-gray-400"><i class="fa-solid fa-mug-hot text-2xl"></i><p class="mt-1 text-xs">Semua gambar sudah dibaca</p></li>
+    {{end}}
+    </ul>
+  </section>
+</div>
+{{template "bottom" .}}
+
+{{define "barbaris"}}
+<div class="mb-2.5 last:mb-0">
+  <div class="mb-1 flex items-baseline justify-between gap-2 text-xs"><span class="truncate font-medium text-gray-700">{{.Nama}} {{if and .Sub (ne .Sub .Nama)}}<span class="font-normal text-gray-400">{{.Sub}}</span>{{end}}</span><span class="shrink-0 font-semibold text-gray-900">{{.Jumlah}}</span></div>
+  <div class="h-2 overflow-hidden rounded-full bg-gray-100"><div class="h-full rounded-full bg-gradient-to-r from-emerald-700 to-emerald-500" style="width: {{.Persen}}%"></div></div>
+</div>
+{{end}}
+
+{{define "kosong"}}<p class="py-6 text-center text-xs text-gray-400"><i class="fa-regular fa-folder-open mb-1 block text-2xl"></i>{{.}}</p>{{end}}

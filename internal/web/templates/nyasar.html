@@ -1,0 +1,52 @@
+{{template "top" .}}
+<div class="mb-4 sm:mb-6 lg:mb-4">
+  {{template "pagehead" (dict "ikon" "fa-compass" "judul" "Gambar Nyasar" "sub" "Gambar dari alat yang belum cocok dengan order. Cocokkan ke order yang benar, data pasien di file gambar ikut dibetulkan.")}}
+</div>
+
+{{range .Rows}}
+<section class="mb-4 grid gap-4 rounded-lg border border-gray-200 border-l-4 border-l-amber-400 bg-white p-4 shadow-sm md:grid-cols-[170px_1fr]" x-data="{cari:false}">
+  <div class="overflow-hidden rounded-lg bg-gray-900">
+    {{if .Instances}}{{with index .Instances 0}}{{if .Preview}}<img src="/img/{{.ID}}" class="aspect-square w-full object-contain" alt="Gambar nyasar">{{end}}{{end}}{{end}}
+  </div>
+  <div class="min-w-0 text-xs">
+    <p class="mb-3 flex items-start gap-2 rounded-lg bg-amber-50 px-3 py-2 text-amber-800"><i class="fa-solid fa-triangle-exclamation mt-0.5"></i>{{.S.Alasan}}</p>
+    <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
+      <dt class="text-gray-500">Nama di gambar</dt><dd class="font-semibold text-gray-900">{{.S.PatientName}}</dd>
+      <dt class="text-gray-500">No RM di gambar</dt><dd class="font-medium">{{.S.PatientID}}</dd>
+      <dt class="text-gray-500">Accession di gambar</dt><dd class="font-mono">{{.S.Accession}}</dd>
+      <dt class="text-gray-500">Modalitas · jumlah</dt><dd class="font-medium">{{.S.Modalitas}} · {{.S.JumlahGambar}} gambar</dd>
+      <dt class="text-gray-500">Diterima</dt><dd class="font-medium">{{tgl .S.ReceivedAt}}</dd>
+    </dl>
+    <button type="button" @click="cari=!cari" :aria-expanded="cari" class="mt-3 inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-white hover:bg-primary-light">
+      <i class="fa-solid fa-link text-secondary"></i>Cocokkan ke order…</button>
+    <div x-show="cari" x-cloak class="mt-3 rounded-lg border border-gray-200 p-3">
+      <div class="relative">
+        <input type="search" name="q" placeholder="Cari order menunggu: No RM / nama / accession" value="{{.S.PatientID}}" aria-label="Cari order"
+          hx-get="/ui/nyasar/{{.S.ID}}/cari" hx-trigger="load, keyup changed delay:400ms, search" hx-target="next div"
+          class="w-full rounded-lg border border-gray-200 bg-gray-50 py-2.5 pl-9 pr-3 text-xs font-medium focus:border-emerald-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30">
+        <i class="fa-solid fa-magnifying-glass pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-emerald-600"></i>
+      </div>
+      <div class="mt-2"></div>
+    </div>
+  </div>
+</section>
+{{else}}
+<div class="grid h-60 place-items-center rounded-lg border-2 border-dashed border-emerald-200 bg-white text-center">
+  <div><span class="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-50 text-emerald-700"><i class="fa-solid fa-circle-check text-2xl"></i></span>
+    <p class="mt-3 text-sm font-semibold text-gray-900">Tidak ada gambar nyasar</p><p class="text-xs text-gray-500">Semua gambar sudah cocok dengan order</p></div>
+</div>
+{{end}}
+{{template "bottom" .}}
+
+{{define "nyasar_pilihan"}}
+{{range .Orders}}
+<form hx-post="/nyasar/{{$.StudyID}}/cocokkan" hx-confirm="Cocokkan gambar ke order {{.Accession}}?" data-ck-sub="{{.Nama}} · RM {{.NoRM}}. Data pasien di file gambar akan diganti dengan data order ini." data-ck-ikon="fa-link" data-ck-tombol="Cocokkan" data-ck-ikon-tombol="fa-link"
+  class="flex items-center justify-between gap-3 border-b border-gray-100 py-2 text-xs last:border-0">
+  <input type="hidden" name="accession" value="{{.Accession}}">
+  <div class="min-w-0"><b class="text-sm text-gray-900">{{.Nama}}</b> <span class="text-gray-500">· RM {{.NoRM}} · {{.PemeriksaanNama}}</span><div class="font-mono text-[11px] text-gray-400">{{.Accession}} · {{tgl .Jadwal}}</div></div>
+  <button class="shrink-0 rounded-lg border border-emerald-300 px-3 py-1.5 font-semibold text-emerald-700 hover:bg-emerald-50"><i class="fa-solid fa-check mr-1"></i>Pilih</button>
+</form>
+{{else}}
+<p class="py-3 text-center text-xs text-gray-400">Tidak ada order MENUNGGU yang cocok dengan pencarian</p>
+{{end}}
+{{end}}

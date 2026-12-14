@@ -1,0 +1,170 @@
+{{template "top" .}}
+<div x-data="{form:false}">
+  <div class="mb-4 flex flex-col items-start justify-between gap-3 sm:mb-6 sm:flex-row sm:items-center lg:mb-4">
+    {{template "pagehead" (dict "ikon" "fa-clipboard-list" "judul" "Order Radiologi" "sub" "Order dari SIMRS otomatis masuk worklist alat · diperbarui tiap 10 detik")}}
+    <button @click="form=true" class="inline-flex items-center justify-center whitespace-nowrap rounded-lg bg-primary px-3 py-2 text-xs font-medium text-white transition-transform duration-300 hover:scale-105 hover:bg-primary-light focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 sm:px-4">
+      <i class="fa-solid fa-plus mr-1.5"></i>Tambah <span class="hidden sm:inline">&nbsp;Order Manual</span>
+    </button>
+  </div>
+
+  {{template "stats" .}}
+
+  <div class="mt-4 rounded-lg border border-gray-200 bg-white py-4 shadow-sm">
+    <form class="border-b border-gray-200 px-3 pb-3 sm:px-4 sm:pb-4 md:px-6" id="filter-order" @submit.prevent
+      hx-get="/ui/orders" hx-target="#orders" hx-trigger="change, keyup changed delay:400ms from:input[name=q], search from:input[name=q]">
+      <div class="flex flex-col items-start justify-between gap-3 lg:flex-row lg:items-center">
+        <h3 class="text-base font-medium text-gray-900">Data Order</h3>
+        <div class="flex w-full flex-col gap-2 sm:flex-row sm:items-center sm:gap-3 lg:w-auto">
+          <div class="relative min-w-0 flex-grow lg:w-72">
+            <input type="search" name="q" value="{{.Q}}" placeholder="Cari No RM, nama, accession..." autocomplete="off" aria-label="Cari order"
+              class="w-full rounded-lg border border-gray-200 bg-gray-50 py-2.5 pl-9 pr-3 text-xs font-medium text-gray-800 transition-all focus:border-emerald-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30">
+            <i class="fa-solid fa-magnifying-glass pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-emerald-600"></i>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 sm:flex-shrink-0 sm:flex-nowrap sm:gap-3">
+            <div class="flex items-center gap-0.5 rounded-lg bg-gray-100 p-1">
+              <button type="button" title="Hari sebelumnya" aria-label="Hari sebelumnya" onclick="geserTgl(-1)" class="inline-flex h-8 w-8 items-center justify-center rounded-md text-emerald-600 hover:bg-emerald-200"><i class="fa-solid fa-arrow-left text-sm"></i></button>
+              <input type="date" name="tgl" value="{{.Tgl}}" aria-label="Tanggal" class="rounded-md border-0 bg-transparent px-1 text-xs font-medium text-gray-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/30">
+              <button type="button" title="Hari berikutnya" aria-label="Hari berikutnya" onclick="geserTgl(1)" class="inline-flex h-8 w-8 items-center justify-center rounded-md text-emerald-600 hover:bg-emerald-200"><i class="fa-solid fa-arrow-right text-sm"></i></button>
+            </div>
+            {{template "pilih_buka" (dict "w" "min-w-0 flex-1 sm:w-40 sm:flex-none")}}
+            <select x-ref="sel" name="status" class="hidden" aria-label="Status">
+              <option value="">Semua status</option>
+              <option value="MENUNGGU" {{if eq .Status "MENUNGGU"}}selected{{end}}>Menunggu</option>
+              <option value="DIFOTO" {{if eq .Status "DIFOTO"}}selected{{end}}>Sedang difoto</option>
+              <option value="SELESAI" {{if eq .Status "SELESAI"}}selected{{end}}>Selesai</option>
+              <option value="DIBATALKAN" {{if eq .Status "DIBATALKAN"}}selected{{end}}>Dibatalkan</option>
+            </select>
+            {{template "pilih_tutup" "filter"}}
+            <span class="group relative inline-flex items-center rounded-lg bg-gray-100 p-1">
+              <a href="/order" aria-label="Reset pencarian" class="inline-flex h-8 w-8 items-center justify-center rounded-md text-emerald-600 transition-all hover:bg-emerald-200 group-hover:scale-110"><i class="fa-solid fa-rotate-right text-sm"></i></a>
+              <span class="absolute bottom-full left-1/2 mb-1 hidden -translate-x-1/2 whitespace-nowrap rounded bg-gray-800 px-2 py-1 text-xs text-white shadow-lg group-hover:block">Reset</span>
+            </span>
+          </div>
+        </div>
+      </div>
+    </form>
+    <div id="orders" hx-get="/ui/orders" hx-trigger="every 10s" hx-include="#filter-order">{{template "orders_table" .}}</div>
+  </div>
+
+  <!-- modal order manual -->
+  <div x-show="form" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-gray-600/50 p-2 sm:p-6" @keydown.escape.window="form=false" role="dialog" aria-modal="true" aria-labelledby="judulOrder">
+    <form @click.outside="form=false" hx-post="/orders" class="flex max-h-[calc(100dvh-1rem)] w-full max-w-2xl flex-col rounded-lg border-t-4 border-teal-500 bg-white shadow-2xl sm:max-h-[calc(100dvh-3rem)]">
+      <div class="flex shrink-0 items-center justify-between rounded-t-lg bg-gradient-to-r from-teal-50 to-blue-50 px-3 py-2">
+        <div class="flex items-center gap-3"><span class="flex h-10 w-10 items-center justify-center rounded-full bg-teal-100"><i class="fa-solid fa-file-medical text-xl text-teal-600"></i></span>
+          <h3 id="judulOrder" class="text-sm font-bold text-gray-800">Order Manual</h3></div>
+        <button type="button" @click="form=false" class="p-2 text-gray-400 hover:text-teal-500" aria-label="Tutup"><i class="fa-solid fa-circle-xmark text-xl"></i></button>
+      </div>
+      <div class="min-h-0 flex-1 p-3 sm:p-4">
+        <p class="mb-3 flex items-start gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800"><i class="fa-solid fa-triangle-exclamation mt-0.5"></i>Dipakai bila SIMRS sedang gangguan. Normalnya order datang otomatis dari SIMRS.</p>
+        <div id="form-error"></div>
+        <div class="grid grid-cols-1 gap-x-4 sm:grid-cols-2">
+          {{template "input" (dict "id" "no_rm" "label" "No RM" "wajib" true)}}
+          {{template "input" (dict "id" "no_registrasi" "label" "No Registrasi")}}
+          <div class="sm:col-span-2">{{template "input" (dict "id" "nama" "label" "Nama pasien" "wajib" true)}}</div>
+          {{template "input" (dict "id" "tgl_lahir" "label" "Tanggal lahir" "tipe" "date")}}
+          <div class="mb-3">
+            <span class="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-gray-700">Jenis kelamin</span>
+            <div class="grid grid-cols-2 gap-2">
+              <label class="flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-gray-200 px-3 py-2.5 text-xs font-medium text-gray-700 has-[:checked]:border-emerald-500 has-[:checked]:bg-emerald-50 has-[:checked]:text-emerald-800 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-emerald-500/30"><input type="radio" name="jk" value="L" class="sr-only" checked><i class="fa-solid fa-mars"></i>Laki-laki</label>
+              <label class="flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-gray-200 px-3 py-2.5 text-xs font-medium text-gray-700 has-[:checked]:border-emerald-500 has-[:checked]:bg-emerald-50 has-[:checked]:text-emerald-800 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-emerald-500/30"><input type="radio" name="jk" value="P" class="sr-only"><i class="fa-solid fa-venus"></i>Perempuan</label>
+            </div>
+          </div>
+          <div class="mb-3 sm:col-span-2">
+            <span class="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-gray-700">Pemeriksaan <span class="text-red-500">*</span></span>
+            {{template "pilih_buka" (dict "w" "w-full" "cari" true)}}
+            <select x-ref="sel" name="pemeriksaan" class="hidden" aria-label="Pemeriksaan">{{range .Katalog}}<option value="{{.Kode}}">{{.Nama}} ({{.Modalitas}})</option>{{end}}</select>
+            {{template "pilih_tutup" "form"}}
+          </div>
+          <div class="sm:col-span-2">{{template "input" (dict "id" "dokter_pengirim" "label" "Dokter pengirim")}}</div>
+        </div>
+      </div>
+      <div class="flex shrink-0 items-center justify-between gap-2 rounded-b-lg border-t bg-gradient-to-r from-gray-50 to-teal-50 px-3 py-2">
+        <span class="hidden items-center text-xs text-gray-500 sm:flex"><i class="fa-solid fa-tower-broadcast mr-2 text-emerald-600"></i>Langsung masuk worklist alat</span>
+        <div class="flex w-full gap-2 sm:w-auto">
+          <button type="button" @click="form=false" class="w-1/2 rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-500 hover:border-red-200 hover:bg-red-50 hover:text-red-500 sm:w-auto"><i class="fa-solid fa-xmark mr-1.5"></i>Batal</button>
+          <button class="inline-flex w-1/2 items-center justify-center rounded-xl bg-gradient-to-r from-emerald-800 to-emerald-700 px-4 py-2 text-xs font-semibold text-white shadow-md shadow-emerald-900/20 hover:from-emerald-700 hover:to-emerald-600 sm:w-auto"><i class="fa-solid fa-check mr-2 text-emerald-300"></i>Simpan</button>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+<script>
+  function geserTgl(n) {
+    const el = document.querySelector('#filter-order input[name=tgl]');
+    const d = el.value ? new Date(el.value + 'T00:00:00') : new Date();
+    d.setDate(d.getDate() + n);
+    el.value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+</script>
+{{template "bottom" .}}
+
+{{define "input"}}
+<div class="mb-3">
+  <label for="{{.id}}" class="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-gray-700">{{.label}}{{if .wajib}} <span class="text-red-500">*</span>{{end}}</label>
+  <input id="{{.id}}" name="{{.id}}" type="{{if .tipe}}{{.tipe}}{{else}}text{{end}}" autocomplete="off" {{if .wajib}}required{{end}}
+    class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-xs font-medium text-gray-800 transition-all focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/30">
+</div>
+{{end}}
+
+{{define "stats"}}
+<div id="stats" hx-get="/ui/stats" hx-trigger="every 10s" hx-swap="outerHTML" class="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-4">
+  {{template "kartu" (dict "judul" "Menunggu / sedang difoto" "nilai" .Stats.Menunggu "ikon" "fa-hourglass-half")}}
+  {{template "kartu" (dict "judul" "Selesai hari ini" "nilai" .Stats.SelesaiHariIni "ikon" "fa-circle-check")}}
+  <a href="/nyasar" class="block rounded-xl focus:outline-none focus:ring-2 focus:ring-secondary">{{template "kartu" (dict "judul" "Gambar nyasar" "nilai" .Stats.Nyasar "ikon" "fa-compass")}}</a>
+  <a href="/log" class="block rounded-xl focus:outline-none focus:ring-2 focus:ring-secondary">{{template "kartu" (dict "judul" "Kirim SIMRS gagal" "nilai" .Stats.WebhookGagal "sub" (antre .Stats.WebhookAntre) "ikon" "fa-paper-plane" "akhir" true)}}</a>
+</div>
+{{end}}
+
+{{define "orders_table"}}
+<div class="hidden overflow-x-auto md:block">
+<table class="min-w-full divide-y divide-gray-200">
+  <thead class="bg-gray-50">
+    <tr class="text-left text-xs font-medium uppercase tracking-wider text-gray-500">
+      <th class="px-4 py-2 lg:px-6 lg:py-3">Jam</th><th class="px-4 py-2 lg:px-6 lg:py-3">Accession</th><th class="px-4 py-2 lg:px-6 lg:py-3">Pasien</th>
+      <th class="px-4 py-2 lg:px-6 lg:py-3">Pemeriksaan</th><th class="px-4 py-2 text-center lg:px-6 lg:py-3">Status</th><th class="px-4 py-2 text-center lg:px-6 lg:py-3">Ekspertise</th>
+      <th class="px-4 py-2 text-center lg:px-6 lg:py-3">Sumber</th><th class="px-4 py-2 text-center lg:px-6 lg:py-3">Aksi</th></tr>
+  </thead>
+  <tbody class="divide-y divide-gray-200 bg-white text-xs">
+  {{range .Orders}}
+    <tr class="hover:bg-emerald-50/40">
+      <td class="whitespace-nowrap px-4 py-3 text-gray-500 lg:px-6">{{jam .Jadwal}}</td>
+      <td class="whitespace-nowrap px-4 py-3 font-mono text-gray-700 lg:px-6">{{.Accession}}</td>
+      <td class="px-4 py-3 lg:px-6"><div class="text-sm font-semibold text-gray-900">{{.Nama}}</div><div class="text-gray-500">RM {{.NoRM}}</div></td>
+      <td class="px-4 py-3 text-gray-700 lg:px-6">{{.PemeriksaanNama}} <span class="rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-semibold text-gray-500">{{.Modalitas}}</span></td>
+      <td class="px-4 py-3 text-center lg:px-6">{{template "badge" .Status}}</td>
+      <td class="px-4 py-3 text-center lg:px-6">{{if eq .Status "SELESAI"}}{{template "eksbadge" (index $.Eks .ID)}}{{else}}<span class="text-gray-300">—</span>{{end}}</td>
+      <td class="px-4 py-3 text-center text-gray-500 lg:px-6">{{.Sumber}}</td>
+      <td class="px-4 py-3 text-center lg:px-6"><a href="/orders/{{.Accession}}" class="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 px-3 py-1.5 font-medium text-primary hover:border-emerald-300 hover:bg-emerald-50"><i class="fa-solid fa-eye"></i>Detail</a></td>
+    </tr>
+  {{else}}
+    <tr><td colspan="8" class="px-4 py-10 text-center text-gray-400 lg:px-6"><i class="fa-regular fa-folder-open text-3xl"></i><p class="mt-2 text-sm">Belum ada order untuk filter ini</p></td></tr>
+  {{end}}
+  </tbody>
+</table>
+</div>
+{{/* HP: kartu per order */}}
+<div class="divide-y divide-gray-100 md:hidden">
+  {{range .Orders}}
+  <a href="/orders/{{.Accession}}" class="block px-3 py-3 active:bg-gray-50">
+    <div class="flex items-start justify-between gap-2">
+      <div class="min-w-0"><p class="truncate text-sm font-semibold text-gray-900">{{.Nama}}</p><p class="text-xs text-gray-500">RM {{.NoRM}} · {{jam .Jadwal}}</p></div>
+      {{template "badge" .Status}}
+    </div>
+    <div class="mt-1.5 flex items-center justify-between gap-2 text-xs text-gray-600">
+      <span class="truncate">{{.PemeriksaanNama}} · <span class="font-mono">{{.Accession}}</span></span>
+      {{if eq .Status "SELESAI"}}{{template "eksbadge" (index $.Eks .ID)}}{{end}}
+    </div>
+  </a>
+  {{else}}
+  <div class="px-3 py-8 text-center text-gray-400"><i class="fa-regular fa-folder-open text-2xl"></i><p class="mt-2 text-xs">Belum ada order untuk filter ini</p></div>
+  {{end}}
+</div>
+<div class="border-t border-gray-200 bg-gray-50 px-3 py-3 text-xs text-gray-700 sm:px-4 md:px-6">Menampilkan <span class="font-medium">{{with .Orders}}{{len .}}{{else}}0{{end}}</span> order</div>
+{{end}}
+
+{{define "form_error"}}
+<div class="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700" role="alert">
+  {{range $k, $v := .Errors}}<div><i class="fa-solid fa-circle-exclamation mr-1"></i><b>{{$k}}</b>: {{$v}}</div>{{end}}
+</div>
+{{end}}

@@ -1,0 +1,70 @@
+{{template "top" .}}
+<div class="mb-4 sm:mb-6 lg:mb-4">
+  {{template "pagehead" (dict "ikon" "fa-clock-rotate-left" "judul" "Log & Kirim" "sub" "Kiriman ke SIMRS & SATUSEHAT dicoba ulang otomatis. Yang gagal terus bisa dikirim ulang manual.")}}
+</div>
+
+<div x-data="{tab:'simrs'}">
+  <div class="mb-3 flex w-full overflow-x-auto rounded-xl bg-gray-100 p-1 text-xs font-semibold sm:w-fit" role="tablist">
+    <button type="button" role="tab" :aria-selected="tab==='simrs'" @click="tab='simrs'" :class="tab==='simrs' ? 'bg-secondary text-white shadow-sm' : 'text-gray-600 hover:text-primary'" class="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-4 py-2"><i class="fa-solid fa-paper-plane"></i>Kirim ke SIMRS</button>
+    <button type="button" role="tab" :aria-selected="tab==='satusehat'" @click="tab='satusehat'" :class="tab==='satusehat' ? 'bg-secondary text-white shadow-sm' : 'text-gray-600 hover:text-primary'" class="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-4 py-2"><i class="fa-solid fa-cloud-arrow-up"></i>SATUSEHAT</button>
+    <button type="button" role="tab" :aria-selected="tab==='audit'" @click="tab='audit'" :class="tab==='audit' ? 'bg-secondary text-white shadow-sm' : 'text-gray-600 hover:text-primary'" class="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-4 py-2"><i class="fa-solid fa-user-shield"></i>Log audit</button>
+  </div>
+
+  <section x-show="tab==='simrs'" class="overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm">
+    <h3 class="border-b border-gray-200 px-3 py-3 text-base font-medium text-gray-900 sm:px-4 md:px-6">Antrean kirim ke SIMRS</h3>
+    <div class="overflow-x-auto">
+    <table class="min-w-full divide-y divide-gray-200 text-xs">
+      <thead class="bg-gray-50"><tr class="text-left font-medium uppercase tracking-wider text-gray-500"><th class="px-4 py-2 lg:px-6 lg:py-3">#</th><th class="px-4 py-2 lg:px-6 lg:py-3">Event</th><th class="px-4 py-2 lg:px-6 lg:py-3">Status</th><th class="px-4 py-2 text-center lg:px-6 lg:py-3">Percobaan</th><th class="px-4 py-2 lg:px-6 lg:py-3">Error terakhir</th><th class="px-4 py-2 text-center lg:px-6 lg:py-3">Aksi</th></tr></thead>
+      <tbody class="divide-y divide-gray-200">
+      {{range .Outbox}}
+      <tr class="hover:bg-emerald-50/40">
+        <td class="px-4 py-2 text-gray-400 lg:px-6">{{.ID}}</td>
+        <td class="px-4 py-2 font-mono text-gray-700 lg:px-6">{{.Event}}</td>
+        <td class="whitespace-nowrap px-4 py-2 lg:px-6">{{if .SentAt}}{{template "fwdbadge" "TERKIRIM"}} <span class="text-[11px] text-gray-500">{{tglp .SentAt}}</span>
+          {{else if .Gagal}}{{template "fwdbadge" "GAGAL"}}
+          {{else}}{{template "fwdbadge" "ANTRE"}} <span class="text-[11px] text-gray-500">coba {{tgl .NextAt}}</span>{{end}}</td>
+        <td class="px-4 py-2 text-center lg:px-6">{{.Attempts}}</td>
+        <td class="max-w-md truncate px-4 py-2 text-red-600 lg:px-6" title="{{.LastError}}">{{.LastError}}</td>
+        <td class="px-4 py-2 text-center lg:px-6">{{if not .SentAt}}<button hx-post="/outbox/{{.ID}}/ulang" class="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 px-3 py-1 font-medium text-primary hover:border-emerald-300 hover:bg-emerald-50"><i class="fa-solid fa-rotate-right"></i>Kirim ulang</button>{{end}}</td>
+      </tr>
+      {{else}}<tr><td colspan="6" class="px-4 py-10 text-center text-gray-400"><i class="fa-regular fa-envelope-open text-2xl"></i><p class="mt-2">Belum ada pesan</p></td></tr>{{end}}
+      </tbody>
+    </table></div>
+  </section>
+
+  <section x-show="tab==='satusehat'" x-cloak class="overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm">
+    <h3 class="border-b border-gray-200 px-3 py-3 text-base font-medium text-gray-900 sm:px-4 md:px-6">Antrean kirim ke SATUSEHAT (DICOM Router)</h3>
+    <div class="overflow-x-auto">
+    <table class="min-w-full divide-y divide-gray-200 text-xs">
+      <thead class="bg-gray-50"><tr class="text-left font-medium uppercase tracking-wider text-gray-500"><th class="px-4 py-2 lg:px-6 lg:py-3">Accession</th><th class="px-4 py-2 lg:px-6 lg:py-3">Pasien</th><th class="px-4 py-2 lg:px-6 lg:py-3">Status</th><th class="px-4 py-2 text-center lg:px-6 lg:py-3">Percobaan</th><th class="px-4 py-2 lg:px-6 lg:py-3">Error terakhir</th><th class="px-4 py-2 text-center lg:px-6 lg:py-3">Aksi</th></tr></thead>
+      <tbody class="divide-y divide-gray-200">
+      {{range .Forward}}
+      <tr class="hover:bg-emerald-50/40">
+        <td class="px-4 py-2 font-mono lg:px-6"><a href="/orders/{{.Accession}}" class="text-primary hover:underline">{{.Accession}}</a></td>
+        <td class="px-4 py-2 font-medium text-gray-900 lg:px-6">{{.Nama}}</td>
+        <td class="whitespace-nowrap px-4 py-2 lg:px-6">{{template "fwdbadge" .Status}}{{if .SentAt}} <span class="text-[11px] text-gray-500">{{tglp .SentAt}}</span>{{else if eq .Status "ANTRE"}} <span class="text-[11px] text-gray-500">coba {{tgl .NextAt}}</span>{{end}}</td>
+        <td class="px-4 py-2 text-center lg:px-6">{{.Attempts}}</td>
+        <td class="max-w-md truncate px-4 py-2 text-red-600 lg:px-6" title="{{.LastError}}">{{.LastError}}</td>
+        <td class="px-4 py-2 text-center lg:px-6">{{if ne .Status "TERKIRIM"}}<button hx-post="/forward/{{.ID}}/ulang" class="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 px-3 py-1 font-medium text-primary hover:border-emerald-300 hover:bg-emerald-50"><i class="fa-solid fa-rotate-right"></i>Kirim ulang</button>{{end}}</td>
+      </tr>
+      {{else}}<tr><td colspan="6" class="px-4 py-10 text-center text-gray-400"><i class="fa-solid fa-cloud text-2xl"></i><p class="mt-2">{{if .Cfg.SatusehatHost}}Belum ada kiriman{{else}}SATUSEHAT belum diaktifkan (isi BRIDGE_SATUSEHAT_ROUTER){{end}}</p></td></tr>{{end}}
+      </tbody>
+    </table></div>
+  </section>
+
+  <section x-show="tab==='audit'" x-cloak class="overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm">
+    <h3 class="border-b border-gray-200 px-3 py-3 text-base font-medium text-gray-900 sm:px-4 md:px-6">Log audit (200 terakhir)</h3>
+    <div class="overflow-x-auto">
+    <table class="min-w-full divide-y divide-gray-200 text-xs">
+      <thead class="bg-gray-50"><tr class="text-left font-medium uppercase tracking-wider text-gray-500"><th class="px-4 py-2 lg:px-6 lg:py-3">Waktu</th><th class="px-4 py-2 lg:px-6 lg:py-3">Siapa</th><th class="px-4 py-2 lg:px-6 lg:py-3">Aksi</th><th class="px-4 py-2 lg:px-6 lg:py-3">Target</th><th class="px-4 py-2 lg:px-6 lg:py-3">Detail</th></tr></thead>
+      <tbody class="divide-y divide-gray-200">
+      {{range .Audit}}
+      <tr class="hover:bg-emerald-50/40"><td class="whitespace-nowrap px-4 py-2 text-gray-500 lg:px-6">{{tgl .At}}</td><td class="px-4 py-2 font-medium lg:px-6">{{.Aktor}}</td>
+        <td class="px-4 py-2 lg:px-6"><span class="rounded bg-gray-100 px-1.5 py-0.5 font-mono text-[11px] text-gray-700">{{.Aksi}}</span></td>
+        <td class="max-w-[16rem] truncate px-4 py-2 font-mono text-[11px] lg:px-6" title="{{.Target}}">{{.Target}}</td><td class="px-4 py-2 text-gray-600 lg:px-6">{{.Detail}}</td></tr>
+      {{else}}<tr><td colspan="5" class="px-4 py-10 text-center text-gray-400">Belum ada log</td></tr>{{end}}
+      </tbody>
+    </table></div>
+  </section>
+</div>
+{{template "bottom" .}}

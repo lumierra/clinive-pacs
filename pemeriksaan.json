@@ -1,0 +1,44 @@
+[
+  {
+    "kode": "THORAX_PA",
+    "nama": "Thorax PA",
+    "modalitas": "DX",
+    "station_ae": "",
+    "template_temuan": "Cor: besar dan bentuk normal, CTR < 50%.\nPulmo: hilus normal, corakan bronkovaskular normal, tidak tampak infiltrat maupun nodul.\nSinus kostofrenikus kanan dan kiri lancip.\nDiafragma kanan dan kiri licin.\nTulang-tulang yang tervisualisasi intak.",
+    "template_kesan": "Cor dan pulmo dalam batas normal."
+  },
+  {
+    "kode": "THORAX_AP",
+    "nama": "Thorax AP",
+    "modalitas": "DX",
+    "station_ae": "",
+    "template_temuan": "Cor: besar dan bentuk normal, CTR < 50%.\nPulmo: hilus normal, corakan bronkovaskular normal, tidak tampak infiltrat maupun nodul.\nSinus kostofrenikus kanan dan kiri lancip.\nDiafragma kanan dan kiri licin.\nTulang-tulang yang tervisualisasi intak.",
+    "template_kesan": "Cor dan pulmo dalam batas normal."
+  },
+  {
+    "kode": "THORAX_LAT",
+    "nama": "Thorax Lateral",
+    "modalitas": "DX",
+    "station_ae": "",
+    "template_temuan": "Cor: besar dan bentuk normal, CTR < 50%.\nPulmo: hilus normal, corakan bronkovaskular normal, tidak tampak infiltrat maupun nodul.\nSinus kostofrenikus kanan dan kiri lancip.\nDiafragma kanan dan kiri licin.\nTulang-tulang yang tervisualisasi intak.",
+    "template_kesan": "Cor dan pulmo dalam batas normal."
+  },
+  {
+    "kode": "ABDOMEN_3P",
+    "nama": "Abdomen 3 Posisi",
+    "modalitas": "DX",
+    "station_ae": ""
+  },
+  {
+    "kode": "PELVIS_AP",
+    "nama": "Pelvis AP",
+    "modalitas": "DX",
+    "station_ae": ""
+  },
+  {
+    "kode": "VERTEBRA_LS",
+    "nama": "Vertebra Lumbosakral",
+    "modalitas": "DX",
+    "station_ae": ""
+  }
+]
