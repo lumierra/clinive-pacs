@@ -1,0 +1,183 @@
+{{template "top" .}}
+<div x-data="halWorklist({{.FJSON}}, {{.BawaanJSON}}, {{.ModJSON}})" x-init="pratinjau()">
+  {{template "peng_head" .}}
+
+  <div class="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-4">
+    {{template "kartu" (dict "judul" "Order menunggu di worklist" "nilai" .Menunggu "ikon" "fa-hourglass-half")}}
+    {{template "kartu" (dict "judul" "Contoh accession baru" "nilai" .ContohAcc "ikon" "fa-barcode" "kecil" true)}}
+    {{template "kartu" (dict "judul" "Modalitas dialihkan" "nilai" .JmlAlias "ikon" "fa-shuffle")}}
+    {{template "kartu" (dict "judul" "Status format" "nilai" (or (and .UbahDariBawaan "Disesuaikan") "Bawaan") "ikon" "fa-sliders" "akhir" true)}}
+  </div>
+
+  <div class="mt-4 flex items-start gap-2.5 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2.5 text-xs text-sky-900 sm:px-4">
+    <i class="fa-solid fa-circle-info mt-0.5 text-sky-600"></i>
+    <div class="space-y-1">
+      <p>Halaman ini mengatur <b>isi data yang diterima alat</b> saat radiografer membuka daftar pasien (worklist). Pengaturan bawaan sudah cocok untuk sebagian besar alat.</p>
+      <p>Ubah hanya bila uji dengan alat menunjukkan perlu, misalnya order tidak muncul karena alat mencari modalitas <b>CR</b>, atau nama terpotong di layar alat. Setelah disimpan, semua order yang masih menunggu langsung ditulis ulang.</p>
+    </div>
+  </div>
+
+  <form @submit.prevent="simpan($el)" @input.debounce.400ms="pratinjau()" @change="pratinjau()" x-ref="form" class="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-5">
+    <div class="min-w-0 space-y-4 xl:col-span-3">
+
+      <p x-show="galat" x-cloak x-text="galat" role="alert" class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700"></p>
+
+      {{/* ---------- accession ---------- */}}
+      <section class="rounded-lg border border-gray-200 bg-white shadow-sm" aria-labelledby="jAcc">
+        <div class="border-b border-gray-200 px-3 py-3 sm:px-4 md:px-6">
+          <h3 id="jAcc" class="text-base font-medium text-gray-900"><i class="fa-solid fa-barcode mr-2 text-emerald-600"></i>Nomor accession otomatis</h3>
+          <p class="text-xs text-gray-500">Dipakai bila SIMRS tidak mengirim accession sendiri. Maksimal 16 karakter (batas DICOM).</p>
+        </div>
+        <div class="grid grid-cols-1 gap-3 p-3 sm:grid-cols-3 sm:p-4 md:px-6">
+          <div>
+            <label for="w-pre" class="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-gray-700">Awalan</label>
+            <input id="w-pre" name="acc_prefix" x-model="f.acc_prefix" maxlength="6" autocomplete="off" @input="f.acc_prefix = f.acc_prefix.toUpperCase().replace(/[^A-Z0-9]/g, '')"
+              class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 font-mono text-xs font-medium text-gray-800 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/30">
+          </div>
+          <div>
+            <label for="w-tgl" class="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-gray-700">Tanggal</label>
+            <select id="w-tgl" name="acc_tanggal" x-model="f.acc_tanggal" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-xs font-medium text-gray-800 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/30">
+              <option value="YYMMDD">YYMMDD (261217)</option><option value="YYYYMMDD">YYYYMMDD (20261217)</option>
+            </select>
+          </div>
+          <div>
+            <label for="w-dig" class="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-gray-700">Nomor urut harian</label>
+            <select id="w-dig" name="acc_digit" x-model.number="f.acc_digit" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-xs font-medium text-gray-800 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/30">
+              <option value="3">3 digit (maks. 999/hari)</option><option value="4">4 digit (maks. 9.999/hari)</option><option value="5">5 digit</option><option value="6">6 digit</option>
+            </select>
+          </div>
+          <p class="text-xs sm:col-span-3" :class="panjangAcc > 16 ? 'text-red-600' : 'text-gray-500'">
+            Hasil: <span class="font-mono font-semibold text-gray-900" x-text="contohAcc"></span> · <span x-text="panjangAcc"></span>/16 karakter
+          </p>
+        </div>
+      </section>
+
+      {{/* ---------- data pasien ---------- */}}
+      <section class="rounded-lg border border-gray-200 bg-white shadow-sm" aria-labelledby="jPas">
+        <div class="border-b border-gray-200 px-3 py-3 sm:px-4 md:px-6">
+          <h3 id="jPas" class="text-base font-medium text-gray-900"><i class="fa-solid fa-user mr-2 text-emerald-600"></i>Data pasien</h3>
+          <p class="text-xs text-gray-500">Huruf beraksen dan karakter khusus DICOM selalu diganti supaya terbaca di alat.</p>
+        </div>
+        <div class="space-y-4 p-3 sm:p-4 md:px-6">
+          <div>
+            <p class="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-gray-700">Nama pasien</p>
+            <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {{template "w_opsi" (dict "nama" "nama_besar_r" "model" "f.nama_besar" "nilai" "true" "judul" "HURUF BESAR" "ket" "TEUKU AHMAD FAUZI · paling aman untuk semua alat")}}
+              {{template "w_opsi" (dict "nama" "nama_besar_r" "model" "f.nama_besar" "nilai" "false" "judul" "Sesuai SIMRS" "ket" "Teuku Ahmad Fauzi")}}
+            </div>
+            <input type="hidden" name="nama_besar" :value="f.nama_besar ? '1' : '0'">
+          </div>
+          <div>
+            <p class="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-gray-700">No RM (Patient ID)</p>
+            <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {{template "w_opsi" (dict "nama" "no_rm" "model" "f.no_rm" "nilai" "'asli'" "judul" "Apa adanya" "ket" "0-12-34-56 · sama dengan SIMRS dan gambar dari alat")}}
+              {{template "w_opsi" (dict "nama" "no_rm" "model" "f.no_rm" "nilai" "'tanpa_strip'" "judul" "Tanpa tanda strip" "ket" "0123456 · bila alat menolak karakter -")}}
+            </div>
+          </div>
+          <label class="flex cursor-pointer items-start gap-3 rounded-lg border border-gray-200 px-3 py-2.5 hover:bg-gray-50">
+            <input type="checkbox" x-model="f.dokter" class="mt-0.5 h-4 w-4 rounded border-gray-300 text-emerald-600 focus:ring-emerald-500">
+            <span><span class="block text-xs font-semibold text-gray-800">Kirim nama dokter pengirim</span><span class="block text-[11px] text-gray-500">Tampil di alat dan ikut tersimpan di gambar</span></span>
+          </label>
+          <input type="hidden" name="dokter" :value="f.dokter ? '1' : '0'">
+        </div>
+      </section>
+
+      {{/* ---------- pemeriksaan & modalitas ---------- */}}
+      <section class="rounded-lg border border-gray-200 bg-white shadow-sm" aria-labelledby="jMod">
+        <div class="border-b border-gray-200 px-3 py-3 sm:px-4 md:px-6">
+          <h3 id="jMod" class="text-base font-medium text-gray-900"><i class="fa-solid fa-x-ray mr-2 text-emerald-600"></i>Pemeriksaan &amp; modalitas</h3>
+          <p class="text-xs text-gray-500">Alat hanya menampilkan order dengan modalitas yang dicarinya.</p>
+        </div>
+        <div class="space-y-4 p-3 sm:p-4 md:px-6">
+          <div>
+            <p class="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-gray-700">Nama pemeriksaan di alat</p>
+            <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {{template "w_opsi" (dict "nama" "deskripsi" "model" "f.deskripsi" "nilai" "'nama'" "judul" "Nama saja" "ket" "Thorax PA")}}
+              {{template "w_opsi" (dict "nama" "deskripsi" "model" "f.deskripsi" "nilai" "'kode_nama'" "judul" "Kode + nama" "ket" "THORAX_PA Thorax PA · bila alat memetakan protokol dari kode")}}
+            </div>
+          </div>
+          <div>
+            <p class="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-gray-700">Kode modalitas yang dikirim ke alat</p>
+            {{if .ModKatalog}}
+            <div class="divide-y divide-gray-100 rounded-lg border border-gray-200">
+              {{range .ModKatalog}}
+              <div class="flex flex-wrap items-center gap-3 px-3 py-2.5">
+                <span class="inline-flex w-12 justify-center rounded-md bg-emerald-100 px-2 py-0.5 font-mono text-[11px] font-bold text-emerald-800">{{.}}</span>
+                <i class="fa-solid fa-arrow-right text-xs text-gray-400"></i>
+                <select name="mod_{{.}}" x-model="f.modalitas['{{.}}']" aria-label="Modalitas {{.}} dikirim sebagai"
+                  class="min-w-0 flex-1 rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-medium text-gray-800 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 sm:max-w-xs">
+                  <option value="">{{.}} (sama, tidak dialihkan)</option>
+                  {{$m := .}}{{range $.Modalitas}}{{if ne .Kode $m}}<option value="{{.Kode}}">dikirim sebagai {{.Kode}} · {{.Nama}}</option>{{end}}{{end}}
+                </select>
+              </div>
+              {{end}}
+            </div>
+            <p class="mt-1 text-[11px] text-gray-500">Contoh: katalog memakai DX, tapi alat hanya mencari CR, maka pilih "dikirim sebagai CR". Laporan tetap memakai modalitas katalog.</p>
+            {{else}}
+            <p class="rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-500">Belum ada pemeriksaan aktif di katalog.</p>
+            {{end}}
+          </div>
+        </div>
+      </section>
+
+      {{/* ---------- teknis ---------- */}}
+      <section class="rounded-lg border border-gray-200 bg-white shadow-sm" aria-labelledby="jTek">
+        <div class="border-b border-gray-200 px-3 py-3 sm:px-4 md:px-6">
+          <h3 id="jTek" class="text-base font-medium text-gray-900"><i class="fa-solid fa-gear mr-2 text-emerald-600"></i>Teknis</h3>
+        </div>
+        <div class="p-3 sm:p-4 md:px-6">
+          <p class="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-gray-700">Character set</p>
+          <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {{template "w_opsi" (dict "nama" "charset" "model" "f.charset" "nilai" "'ISO_IR 100'" "judul" "ISO_IR 100 (Latin-1)" "ket" "Bawaan, umum dipakai")}}
+            {{template "w_opsi" (dict "nama" "charset" "model" "f.charset" "nilai" "''" "judul" "Tanpa (ASCII)" "ket" "Bila alat menolak worklist atau huruf tampil aneh")}}
+          </div>
+        </div>
+      </section>
+
+      <div class="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <button type="button" @click="bawaan()" :disabled="samaBawaan" class="inline-flex items-center justify-center rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-xs font-semibold text-gray-600 hover:border-amber-300 hover:text-amber-700 disabled:cursor-not-allowed disabled:opacity-50"><i class="fa-solid fa-rotate-left mr-1.5"></i>Kembalikan ke bawaan</button>
+        <div class="flex items-center gap-2">
+          <span x-show="berubah" x-cloak class="text-xs text-amber-700"><i class="fa-solid fa-circle-exclamation mr-1"></i>Belum disimpan</span>
+          <button type="submit" :disabled="kirim || !berubah" class="inline-flex grow items-center justify-center rounded-xl bg-gradient-to-r from-emerald-800 to-emerald-700 px-5 py-2.5 text-xs font-semibold text-white shadow-md shadow-emerald-900/20 hover:from-emerald-700 hover:to-emerald-600 disabled:opacity-50 sm:grow-0"><i class="fa-solid mr-2 text-emerald-300" :class="kirim ? 'fa-spinner fa-spin' : 'fa-floppy-disk'"></i>Simpan &amp; terapkan</button>
+        </div>
+      </div>
+    </div>
+
+    {{/* ---------- pratinjau ---------- */}}
+    <aside class="min-w-0 xl:col-span-2">
+      <section class="rounded-lg border border-gray-200 bg-white shadow-sm xl:sticky xl:top-24" aria-labelledby="jPra">
+        <div class="flex items-start justify-between gap-2 border-b border-gray-200 px-3 py-3 sm:px-4">
+          <div>
+            <h3 id="jPra" class="text-base font-medium text-gray-900"><i class="fa-solid fa-display mr-2 text-emerald-600"></i>Pratinjau yang diterima alat</h3>
+            <p class="text-xs text-gray-500">Pasien contoh, <span x-text="p.pemeriksaan || 'pemeriksaan pertama di katalog'"></span>. <span class="rounded bg-amber-100 px-1 text-amber-800">Kuning</span> = beda dari bawaan.</p>
+          </div>
+          <i x-show="memuat" x-cloak class="fa-solid fa-spinner fa-spin mt-1 text-emerald-600"></i>
+        </div>
+        <div class="max-h-[70vh] overflow-y-auto">
+          <table class="min-w-full text-xs">
+            <tbody class="divide-y divide-gray-100">
+              <template x-for="t in p.tags || []" :key="t.Tag">
+                <tr :class="t.Berubah ? 'bg-amber-50' : ''">
+                  <td class="py-2 pl-3 pr-2 align-top sm:pl-4" :class="t.Level ? 'pl-7 sm:pl-8' : ''">
+                    <p class="font-medium text-gray-800"><i x-show="t.Level" class="fa-solid fa-turn-up mr-1 rotate-90 text-[10px] text-gray-300"></i><span x-text="t.Nama"></span></p>
+                    <p class="font-mono text-[10px] text-gray-400"><span x-text="t.Tag"></span> <span x-text="t.NamaDICOM"></span></p>
+                  </td>
+                  <td class="break-all py-2 pl-2 pr-3 align-top font-mono text-gray-900 sm:pr-4" x-text="t.Nilai || '—'" :class="t.Nilai ? '' : 'text-gray-300'"></td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+        <p class="border-t border-gray-200 bg-gray-50 px-3 py-2.5 text-[11px] text-gray-500 sm:px-4">Baris bertanda <i class="fa-solid fa-turn-up rotate-90 text-[10px]"></i> ada di dalam <span class="font-mono">Scheduled Procedure Step</span>. Alat memfilter worklist berdasarkan Modalitas, AE alat tujuan, dan Tanggal jadwal.</p>
+      </section>
+    </aside>
+  </form>
+</div>
+{{template "bottom" .}}
+
+{{define "w_opsi"}}
+<label class="flex cursor-pointer items-start gap-3 rounded-lg border px-3 py-2.5 transition-colors" :class="{{.model}} === {{.nilai}} ? 'border-emerald-500 bg-emerald-50/60 ring-1 ring-emerald-500' : 'border-gray-200 hover:bg-gray-50'">
+  <input type="radio" name="{{.nama}}" :value="{{.nilai}}" :checked="{{.model}} === {{.nilai}}" @change="{{.model}} = {{.nilai}}" class="mt-0.5 h-4 w-4 border-gray-300 text-emerald-600 focus:ring-emerald-500">
+  <span class="min-w-0"><span class="block text-xs font-semibold text-gray-800">{{.judul}}</span><span class="block break-words text-[11px] text-gray-500">{{.ket}}</span></span>
+</label>
+{{end}}

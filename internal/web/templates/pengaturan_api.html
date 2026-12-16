@@ -1,0 +1,240 @@
+{{template "top" .}}
+<div x-data="halAPI" @keydown.escape.window="tutup()">
+  {{template "peng_head" .}}
+
+  <div class="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-4">
+    {{template "kartu" (dict "judul" "Klien API aktif" "nilai" .JmlKlienAktif "ikon" "fa-plug")}}
+    {{template "kartu" (dict "judul" "Request masuk 24 jam" "nilai" .Ringkas24.Masuk "ikon" "fa-arrow-right-to-bracket")}}
+    {{template "kartu" (dict "judul" "Webhook keluar 24 jam" "nilai" .Ringkas24.Keluar "ikon" "fa-arrow-right-from-bracket")}}
+    {{template "kartu" (dict "judul" "Gagal 24 jam" "nilai" .Ringkas24.Gagal "ikon" "fa-triangle-exclamation" "akhir" true)}}
+  </div>
+
+  <div class="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-3">
+    <div class="min-w-0 space-y-4 xl:col-span-2">
+
+      {{/* ---------- klien API ---------- */}}
+      <section class="rounded-lg border border-gray-200 bg-white shadow-sm" aria-labelledby="judulKlien">
+        <div class="flex flex-col items-start justify-between gap-3 border-b border-gray-200 px-3 py-3 sm:flex-row sm:items-center sm:px-4 md:px-6">
+          <div>
+            <h3 id="judulKlien" class="text-base font-medium text-gray-900">Klien API</h3>
+            <p class="text-xs text-gray-500">Setiap aplikasi (RME, SIMRS, dll.) punya token sendiri, jadi bisa dicabut tanpa mengganggu yang lain.</p>
+          </div>
+          <button type="button" @click="tambah()" class="inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-lg bg-primary px-3 py-2 text-xs font-medium text-white transition-transform duration-300 hover:scale-105 hover:bg-primary-light focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 sm:px-4"><i class="fa-solid fa-plus mr-1.5"></i>Tambah klien</button>
+        </div>
+
+        <div class="hidden overflow-x-auto md:block">
+        <table class="min-w-full divide-y divide-gray-200">
+          <thead class="bg-gray-50"><tr class="text-left text-xs font-medium uppercase tracking-wider text-gray-500">
+            <th class="px-4 py-2 lg:px-6 lg:py-3">Aplikasi</th><th class="px-4 py-2 lg:px-6 lg:py-3">Token</th>
+            <th class="px-4 py-2 text-center lg:px-6 lg:py-3">Status</th><th class="px-4 py-2 lg:px-6 lg:py-3">Terakhir dipakai</th>
+            <th class="px-4 py-2 text-right lg:px-6 lg:py-3">Request</th><th class="px-4 py-2 text-center lg:px-6 lg:py-3">Aksi</th></tr></thead>
+          <tbody class="divide-y divide-gray-200 bg-white text-xs">
+          {{with .EnvToken}}
+            <tr class="bg-gray-50/60">
+              <td class="px-4 py-3 lg:px-6"><p class="text-sm font-semibold text-gray-900">Token bawaan (.env)</p><p class="text-gray-500">BRIDGE_API_TOKEN — diubah lewat file .env server</p></td>
+              <td class="px-4 py-3 font-mono text-gray-600 lg:px-6">{{.Awal}}…</td>
+              <td class="px-4 py-3 text-center lg:px-6">{{template "aktifbadge" true}}</td>
+              <td class="whitespace-nowrap px-4 py-3 text-gray-500 lg:px-6">{{if .Terakhir}}{{tglp .Terakhir}}{{else}}<span class="text-gray-300">belum pernah</span>{{end}}</td>
+              <td class="px-4 py-3 text-right text-gray-700 lg:px-6">{{.Jumlah}}</td>
+              <td class="px-4 py-3 text-center text-[11px] text-gray-400 lg:px-6">—</td>
+            </tr>
+          {{end}}
+          {{range .Klien}}
+            <tr class="hover:bg-emerald-50/40 {{if not .Aktif}}bg-gray-50/70{{end}}" {{template "k_data" .}}>
+              <td class="px-4 py-3 lg:px-6">{{template "k_nama" .}}</td>
+              <td class="px-4 py-3 font-mono text-gray-600 lg:px-6">{{.TokenAwal}}…</td>
+              <td class="px-4 py-3 text-center lg:px-6">{{template "aktifbadge" .Aktif}}</td>
+              <td class="whitespace-nowrap px-4 py-3 text-gray-500 lg:px-6">{{if .TerakhirAt}}{{tglp .TerakhirAt}}<span class="block font-mono text-[11px] text-gray-400">{{.TerakhirIP}}</span>{{else}}<span class="text-gray-300">belum pernah</span>{{end}}</td>
+              <td class="px-4 py-3 text-right text-gray-700 lg:px-6">{{.JmlRequest}}</td>
+              <td class="px-4 py-3 lg:px-6"><div class="flex items-center justify-center gap-1">{{template "k_aksi" .}}</div></td>
+            </tr>
+          {{else}}{{if not .EnvToken}}
+            <tr><td colspan="6" class="px-4 py-10 text-center text-gray-400"><i class="fa-solid fa-plug text-3xl"></i><p class="mt-2 text-sm">Belum ada klien API. Tambahkan satu untuk RME/SIMRS.</p></td></tr>
+          {{end}}{{end}}
+          </tbody>
+        </table>
+        </div>
+
+        <div class="divide-y divide-gray-100 md:hidden">
+          {{with .EnvToken}}
+          <div class="bg-gray-50/60 px-3 py-3">
+            <div class="flex items-start justify-between gap-2"><div><p class="text-sm font-semibold text-gray-900">Token bawaan (.env)</p><p class="font-mono text-xs text-gray-500">{{.Awal}}…</p></div>{{template "aktifbadge" true}}</div>
+            <p class="mt-2 text-xs text-gray-500"><i class="fa-regular fa-clock mr-1"></i>{{if .Terakhir}}{{tglp .Terakhir}}{{else}}belum pernah dipakai{{end}} · {{.Jumlah}} request</p>
+          </div>
+          {{end}}
+          {{range .Klien}}
+          <div class="px-3 py-3 {{if not .Aktif}}bg-gray-50/70{{end}}" {{template "k_data" .}}>
+            <div class="flex items-start justify-between gap-2">{{template "k_nama" .}}{{template "aktifbadge" .Aktif}}</div>
+            <p class="mt-2 text-xs text-gray-500"><span class="font-mono">{{.TokenAwal}}…</span> · <i class="fa-regular fa-clock mr-1"></i>{{if .TerakhirAt}}{{tglp .TerakhirAt}}{{else}}belum pernah dipakai{{end}} · {{.JmlRequest}} request</p>
+            <div class="mt-2 flex items-center gap-1">{{template "k_aksi" .}}</div>
+          </div>
+          {{else}}{{if not .EnvToken}}
+          <div class="px-3 py-8 text-center text-gray-400"><i class="fa-solid fa-plug text-2xl"></i><p class="mt-2 text-xs">Belum ada klien API</p></div>
+          {{end}}{{end}}
+        </div>
+        <p class="border-t border-gray-200 bg-gray-50 px-3 py-3 text-xs text-gray-600 sm:px-4 md:px-6"><i class="fa-solid fa-shield-halved mr-1.5 text-emerald-600"></i>Token hanya ditampilkan sekali saat dibuat. Bridge menyimpan sidik (hash)-nya saja, jadi token yang hilang tidak bisa dilihat lagi — buat token baru.</p>
+      </section>
+
+      {{/* ---------- alamat API ---------- */}}
+      <section class="rounded-lg border border-gray-200 bg-white shadow-sm" aria-labelledby="judulAlamat">
+        <div class="border-b border-gray-200 px-3 py-3 sm:px-4 md:px-6">
+          <h3 id="judulAlamat" class="text-base font-medium text-gray-900">Alamat API untuk tim SIMRS</h3>
+          <p class="text-xs text-gray-500">Setiap request wajib membawa header <code class="rounded bg-gray-100 px-1 font-mono">Authorization: Bearer &lt;token&gt;</code></p>
+        </div>
+        <div class="p-3 sm:p-4 md:px-6">
+          <p class="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-gray-700">Alamat dasar</p>
+          {{template "salin" .BaseURL}}
+          <div class="mt-4 overflow-x-auto">
+          <table class="min-w-full text-xs">
+            <thead><tr class="border-b border-gray-200 text-left text-[11px] font-medium uppercase tracking-wider text-gray-500"><th class="py-2 pr-3">Method</th><th class="py-2 pr-3">Path</th><th class="py-2">Fungsi</th></tr></thead>
+            <tbody class="divide-y divide-gray-100">
+            {{range .Endpoint}}
+              <tr><td class="py-2 pr-3"><span class="rounded px-1.5 py-0.5 font-mono text-[10px] font-bold {{if eq .Method "GET"}}bg-sky-100 text-sky-800{{else if eq .Method "POST"}}bg-emerald-100 text-emerald-800{{else}}bg-red-100 text-red-700{{end}}">{{.Method}}</span></td>
+                <td class="whitespace-nowrap py-2 pr-3 font-mono text-gray-800">{{.Path}}</td><td class="py-2 text-gray-600">{{.Ket}}</td></tr>
+            {{end}}
+            </tbody>
+          </table>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    {{/* ---------- webhook ---------- */}}
+    <div class="min-w-0 space-y-4">
+      <section class="rounded-lg border border-gray-200 bg-white shadow-sm" aria-labelledby="judulWH">
+        <div class="border-b border-gray-200 px-3 py-3 sm:px-4">
+          <h3 id="judulWH" class="text-base font-medium text-gray-900">Webhook ke SIMRS</h3>
+          <p class="text-xs text-gray-500">Bridge mengabari SIMRS otomatis saat pasien difoto, gambar siap, dan hasil bacaan final.</p>
+        </div>
+        <div class="space-y-4 p-3 sm:p-4">
+          <form @submit.prevent="simpanWH($el)">
+            <label for="wh-url" class="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-gray-700">Alamat webhook SIMRS</label>
+            <input id="wh-url" name="url" type="url" value="{{.Webhook.URL}}" placeholder="https://simrs.rs/api/radiologi/webhook" autocomplete="off" spellcheck="false"
+              class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 font-mono text-xs text-gray-800 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/30">
+            <p class="mt-1 text-[11px] text-gray-400">{{if eq .Webhook.Sumber "layar"}}Diatur dari halaman ini.{{else}}Saat ini dari file .env.{{end}} Kosongkan lalu simpan untuk menonaktifkan.</p>
+            <p x-show="galatWH" x-text="galatWH" role="alert" class="mt-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700"></p>
+            <div class="mt-2 flex gap-2">
+              <button type="submit" :disabled="kirim" class="inline-flex flex-1 items-center justify-center rounded-xl bg-gradient-to-r from-emerald-800 to-emerald-700 px-3 py-2 text-xs font-semibold text-white shadow-md shadow-emerald-900/20 hover:from-emerald-700 hover:to-emerald-600 disabled:opacity-60"><i class="fa-solid fa-floppy-disk mr-1.5 text-emerald-300"></i>Simpan</button>
+              <button type="button" @click="tes()" :disabled="kirim || !{{if .Webhook.URL}}true{{else}}false{{end}}" class="inline-flex flex-1 items-center justify-center rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-primary hover:border-emerald-300 hover:bg-emerald-50 disabled:opacity-50" title="Kirim pesan ping ke SIMRS"><i class="fa-solid mr-1.5" :class="mengetes ? 'fa-spinner fa-spin' : 'fa-satellite-dish'"></i>Kirim tes</button>
+            </div>
+          </form>
+
+          <template x-if="hasilTes">
+            <div class="rounded-lg border px-3 py-2 text-xs" :class="hasilTes.ok ? 'border-green-200 bg-green-50 text-green-800' : 'border-red-200 bg-red-50 text-red-700'" role="status">
+              <p class="font-semibold"><i class="fa-solid mr-1" :class="hasilTes.ok ? 'fa-circle-check' : 'fa-circle-xmark'"></i><span x-text="hasilTes.ok ? 'SIMRS menerima pesan tes' : 'Tes gagal'"></span>
+                <span class="font-normal" x-text="'· ' + (hasilTes.status ? 'HTTP ' + hasilTes.status : 'tidak tersambung') + ' · ' + hasilTes.durasi_ms + ' ms'"></span></p>
+              <p x-show="hasilTes.error" x-text="hasilTes.error" class="mt-1 break-words"></p>
+              <p x-show="hasilTes.respon" class="mt-1 break-words font-mono text-[11px] opacity-80" x-text="'Balasan: ' + hasilTes.respon"></p>
+            </div>
+          </template>
+
+          <div class="rounded-lg border border-gray-200 p-3">
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-gray-700">Secret tanda tangan</p>
+            {{if .Webhook.SecretKhusus}}
+            <p class="mt-1 text-xs text-gray-600"><i class="fa-solid fa-key mr-1 text-emerald-600"></i>Memakai secret khusus webhook.</p>
+            {{else}}
+            <p class="mt-1 text-xs text-gray-600"><i class="fa-solid fa-lock mr-1 text-amber-600"></i>Masih memakai secret bawaan .env (tidak ditampilkan karena dipakai juga untuk login). Buat secret khusus untuk diberikan ke tim SIMRS.</p>
+            {{end}}
+            <p class="mt-1 text-[11px] text-gray-400">SIMRS memverifikasi header <code class="font-mono">X-Bridge-Signature</code> dengan secret ini.</p>
+            <div class="mt-2 flex flex-wrap gap-2">
+              {{if .Webhook.SecretKhusus}}<button type="button" @click="lihatSecret()" class="inline-flex items-center rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-medium text-primary hover:border-emerald-300 hover:bg-emerald-50"><i class="fa-regular fa-eye mr-1.5"></i>Lihat</button>{{end}}
+              <button type="button" @click="secretBaru({{if .Webhook.SecretKhusus}}true{{else}}false{{end}})" class="inline-flex items-center rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-medium text-amber-700 hover:border-amber-300 hover:bg-amber-50"><i class="fa-solid fa-rotate mr-1.5"></i>{{if .Webhook.SecretKhusus}}Ganti secret{{else}}Buat secret khusus{{end}}</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2 text-center text-xs">
+            <a href="/log" class="rounded-lg border border-gray-200 px-2 py-2 hover:border-amber-300 hover:bg-amber-50"><span class="block text-lg font-bold {{if .Webhook.Antre}}text-amber-600{{else}}text-gray-400{{end}}">{{.Webhook.Antre}}</span><span class="text-gray-500">antre dikirim</span></a>
+            <a href="/log" class="rounded-lg border border-gray-200 px-2 py-2 hover:border-red-300 hover:bg-red-50"><span class="block text-lg font-bold {{if .Webhook.Gagal}}text-red-600{{else}}text-gray-400{{end}}">{{.Webhook.Gagal}}</span><span class="text-gray-500">berhenti dicoba</span></a>
+          </div>
+          {{with .Webhook.Terakhir}}
+          <a href="/pengaturan/log?arah=KELUAR" class="block rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-600 hover:bg-emerald-50">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-gray-500">Kiriman terakhir</span>
+            <span class="mt-1 flex flex-wrap items-center gap-2"><span class="font-mono">{{.Event}}</span>{{template "httpbadge" .Status}}<span class="text-gray-400">{{tgl .At}}</span></span>
+          </a>
+          {{end}}
+        </div>
+      </section>
+
+      <section class="rounded-lg border border-gray-200 bg-white shadow-sm" aria-labelledby="judulEvent">
+        <h3 id="judulEvent" class="border-b border-gray-200 px-3 py-3 text-base font-medium text-gray-900 sm:px-4">Event yang dikirim</h3>
+        <ul class="divide-y divide-gray-100 text-xs">
+          {{range .Event}}<li class="flex items-start gap-3 px-3 py-2 sm:px-4"><code class="shrink-0 rounded bg-gray-100 px-1.5 py-0.5 font-mono text-[11px] text-gray-800">{{.Event}}</code><span class="text-gray-600">{{.Ket}}</span></li>{{end}}
+        </ul>
+      </section>
+    </div>
+  </div>
+
+  <!-- modal tambah / ubah klien -->
+  <div x-show="modal==='form'" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-gray-600/50 p-2 sm:p-6" role="dialog" aria-modal="true" aria-labelledby="judulFormKlien">
+    <form @submit.prevent="simpan($el)" @click.outside="tutup()" class="flex w-full max-w-lg flex-col rounded-lg border-t-4 border-teal-500 bg-white shadow-2xl">
+      <div class="flex items-center justify-between rounded-t-lg bg-gradient-to-r from-teal-50 to-blue-50 px-3 py-2">
+        <div class="flex items-center gap-3"><span class="flex h-10 w-10 items-center justify-center rounded-full bg-teal-100"><i class="fa-solid fa-plug text-lg text-teal-600"></i></span>
+          <h3 id="judulFormKlien" class="text-sm font-bold text-gray-800" x-text="f.baru ? 'Tambah Klien API' : 'Ubah Klien API'"></h3></div>
+        <button type="button" @click="tutup()" class="p-2 text-gray-400 hover:text-teal-500" aria-label="Tutup"><i class="fa-solid fa-circle-xmark text-xl"></i></button>
+      </div>
+      <div class="p-3 sm:p-4">
+        <p x-show="galat" x-text="galat" role="alert" class="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700"></p>
+        <div class="mb-3">
+          <label for="k-nama" class="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-gray-700">Nama aplikasi <span class="text-red-500">*</span></label>
+          <input id="k-nama" name="nama" x-model="f.nama" required maxlength="60" autocomplete="off" placeholder="mis. RME SIMRS RSUD"
+            class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-xs font-medium text-gray-800 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/30">
+          <p class="mt-1 text-[11px] text-gray-400">Tampil di log, supaya jelas request datang dari aplikasi mana</p>
+        </div>
+        <div>
+          <label for="k-ket" class="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-gray-700">Keterangan</label>
+          <textarea id="k-ket" name="keterangan" x-model="f.keterangan" rows="2" maxlength="200" placeholder="mis. Server SIMRS, PIC tim IT"
+            class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-xs text-gray-800 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/30"></textarea>
+        </div>
+        <p x-show="f.baru" class="mt-3 flex items-start gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800"><i class="fa-solid fa-circle-info mt-0.5"></i>Token dibuat otomatis dan hanya ditampilkan sekali setelah disimpan.</p>
+      </div>
+      <div class="flex items-center justify-end gap-2 rounded-b-lg border-t bg-gradient-to-r from-gray-50 to-teal-50 px-3 py-2">
+        <button type="button" @click="tutup()" class="w-1/2 rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-500 hover:border-red-200 hover:bg-red-50 hover:text-red-500 sm:w-auto"><i class="fa-solid fa-xmark mr-1.5"></i>Batal</button>
+        <button type="submit" :disabled="kirim" class="inline-flex w-1/2 items-center justify-center rounded-xl bg-gradient-to-r from-emerald-800 to-emerald-700 px-4 py-2 text-xs font-semibold text-white shadow-md shadow-emerald-900/20 hover:from-emerald-700 hover:to-emerald-600 disabled:opacity-60 sm:w-auto"><i class="fa-solid mr-2 text-emerald-300" :class="kirim ? 'fa-spinner fa-spin' : 'fa-check'"></i>Simpan</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- modal rahasia (token / secret) — tampil sekali -->
+  <div x-show="modal==='rahasia'" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-gray-600/50 p-2 sm:p-6" role="dialog" aria-modal="true" aria-labelledby="judulRahasia">
+    <div class="flex w-full max-w-lg flex-col rounded-lg border-t-4 border-amber-500 bg-white shadow-2xl">
+      <div class="flex items-center gap-3 rounded-t-lg bg-gradient-to-r from-amber-50 to-white px-3 py-2">
+        <span class="flex h-10 w-10 items-center justify-center rounded-full bg-amber-100"><i class="fa-solid fa-key text-lg text-amber-600"></i></span>
+        <div><h3 id="judulRahasia" class="text-sm font-bold text-gray-800" x-text="r.judul"></h3><p class="text-[11px] text-gray-500" x-text="r.sub"></p></div>
+      </div>
+      <div class="p-3 sm:p-4">
+        <div class="flex items-stretch overflow-hidden rounded-lg border border-amber-300 bg-amber-50">
+          <code class="min-w-0 flex-1 select-all break-all px-3 py-2.5 font-mono text-xs text-gray-900" x-text="r.nilai"></code>
+          <button type="button" @click="salin(r.nilai)" class="shrink-0 border-l border-amber-300 bg-white px-3 text-xs font-semibold text-primary hover:bg-emerald-50"><i class="fa-regular fa-copy mr-1"></i>Salin</button>
+        </div>
+        <p class="mt-3 flex items-start gap-2 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700" x-show="r.sekali"><i class="fa-solid fa-triangle-exclamation mt-0.5"></i>Simpan sekarang dan berikan ke tim SIMRS lewat jalur aman. Setelah jendela ini ditutup, nilainya tidak bisa dilihat lagi.</p>
+      </div>
+      <div class="flex justify-end border-t bg-gradient-to-r from-gray-50 to-amber-50 px-3 py-2">
+        <button type="button" @click="tutup()" class="inline-flex items-center rounded-xl bg-amber-500 px-4 py-2 text-xs font-semibold text-white shadow-md hover:bg-amber-600"><i class="fa-solid fa-check mr-1.5"></i>Sudah saya simpan</button>
+      </div>
+    </div>
+  </div>
+</div>
+{{template "bottom" .}}
+
+{{define "k_data"}}data-id="{{.ID}}" data-nama="{{.Nama}}" data-ket="{{.Keterangan}}"{{end}}
+
+{{define "k_nama"}}
+<div class="flex min-w-0 items-center gap-2.5">
+  <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full {{if .Aktif}}bg-emerald-100 text-emerald-800{{else}}bg-gray-200 text-gray-500{{end}}"><i class="fa-solid fa-plug"></i></span>
+  <div class="min-w-0">
+    <p class="truncate text-sm font-semibold {{if .Aktif}}text-gray-900{{else}}text-gray-500{{end}}">{{.Nama}}</p>
+    <p class="truncate text-xs text-gray-500">{{if .Keterangan}}{{.Keterangan}}{{else}}dibuat {{tgl .CreatedAt}} oleh {{.DibuatOleh}}{{end}}</p>
+  </div>
+</div>
+{{end}}
+
+{{define "k_aksi"}}
+<button type="button" @click="ubah($el)" title="Ubah" aria-label="Ubah {{.Nama}}" class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-primary hover:bg-emerald-50"><i class="fa-solid fa-pen-to-square"></i></button>
+<button type="button" @click="tokenBaru($el)" title="Buat token baru" aria-label="Buat token baru {{.Nama}}" class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-amber-600 hover:bg-amber-50"><i class="fa-solid fa-key"></i></button>
+{{if .Aktif}}
+<button type="button" @click="status($el, false)" title="Nonaktifkan" aria-label="Nonaktifkan {{.Nama}}" class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100"><i class="fa-solid fa-ban"></i></button>
+{{else}}
+<button type="button" @click="status($el, true)" title="Aktifkan" aria-label="Aktifkan {{.Nama}}" class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-emerald-600 hover:bg-emerald-50"><i class="fa-solid fa-circle-check"></i></button>
+{{end}}
+<button type="button" @click="hapus($el)" title="Hapus" aria-label="Hapus {{.Nama}}" class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-red-500 hover:bg-red-50"><i class="fa-solid fa-trash-can"></i></button>
+{{end}}

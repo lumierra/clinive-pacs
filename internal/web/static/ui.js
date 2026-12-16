@@ -33,6 +33,19 @@
     setTimeout(tutup, lama);
   };
 
+  // ---------- salin ke clipboard (juga jalan di http LAN tanpa HTTPS) ----------
+  window.salinTeks = async function (t) {
+    try {
+      if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(t);
+      else {
+        const ta = document.createElement('textarea');
+        ta.value = t; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
+      }
+      showToast('Disalin', 'Teks sudah ada di clipboard', 'success', 2000);
+    } catch (e) { showToast('Gagal menyalin', 'Blok teksnya lalu salin manual (Ctrl+C)', 'error'); }
+  };
+
   // ---------- konfirmasi (pengganti confirm() bawaan) ----------
   const WARNA = {
     emerald: ['bg-emerald-100 text-emerald-700', 'bg-emerald-700 hover:bg-emerald-800'],
@@ -269,6 +282,293 @@
         const ok = await konfirmasi({ judul: `Hapus ${u.nama}?`, sub: `Akun @${u.username} dihapus permanen. Bila hanya ingin memblokir login, pilih Nonaktifkan.`,
           ikon: 'fa-trash-can', warna: 'red', tombol: 'Hapus', ikonTombol: 'fa-trash-can' });
         if (ok) this.aksi(`/pengguna/${encodeURIComponent(u.username)}/hapus`, new FormData());
+      },
+    }));
+    // ---------- Perangkat ----------
+    Alpine.data('halPerangkat', () => ({
+      modal: null, f: {}, e: {}, hasil: null, galat: '', kirim: false, fAE: '', fLay: '', fTolak: false, n: 0,
+      cocok(el) { const d = el.dataset; return (!this.fAE || d.ae === this.fAE) && (!this.fLay || d.lay === this.fLay) && (!this.fTolak || d.ok === '0'); },
+      get kosong() { const rows = [...this.$root.querySelectorAll('[data-lay]')]; return rows.length > 0 && !rows.some(el => this.cocok(el)); },
+      dari(el) { const d = el.closest('[data-id]').dataset; return { id: d.id, ae: d.ae, nama: d.nama, modalitas: d.mod, lokasi: d.lok, alamat: d.alamat, port_echo: d.port, catatan: d.cat }; },
+      tutup() { this.modal = null; },
+      tambah() { this.f = { baru: true, ae: '', nama: '', modalitas: '', lokasi: '', alamat: '', port_echo: '', catatan: '' }; this.galat = ''; this.modal = 'form'; this.$nextTick(() => document.getElementById('pr-ae').focus()); },
+      ubah(el) { this.f = { ...this.dari(el), baru: false }; this.galat = ''; this.modal = 'form'; },
+      saring(ae) { this.fAE = ae; document.getElementById('riwayat').scrollIntoView({ behavior: 'smooth', block: 'start' }); },
+      async kirimPost(url, data) {
+        const res = await fetch(url, { method: 'POST', headers: { 'X-CSRF-Token': csrf() }, body: data || new FormData() });
+        const j = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(j.error || (res.status === 403 ? 'Akses ditolak, muat ulang halaman' : 'Gagal diproses, coba lagi'));
+        return j;
+      },
+      async simpan(form) {
+        this.kirim = true; this.galat = '';
+        try { await this.kirimPost(this.f.baru ? '/perangkat' : `/perangkat/${this.f.id}/ubah`, new FormData(form)); location.reload(); }
+        catch (err) { this.galat = err.message; } finally { this.kirim = false; }
+      },
+      async hapus(el) {
+        const p = this.dari(el);
+        const ok = await konfirmasi({ judul: `Hapus ${p.nama || p.ae} dari daftar?`, sub: 'Riwayat gambar dan sambungan tetap tersimpan. Bila alat ini terhubung lagi, ia tercatat ulang otomatis.',
+          ikon: 'fa-trash-can', warna: 'red', tombol: 'Hapus', ikonTombol: 'fa-trash-can' });
+        if (!ok) return;
+        try { await this.kirimPost(`/perangkat/${p.id}/hapus`); location.reload(); }
+        catch (err) { showToast('Tidak bisa diproses', err.message, 'error', 6000); }
+      },
+      echo(el) { const p = this.dari(el); this.e = { ae: p.ae, host: p.alamat, port: p.port_echo || '104' }; this.hasil = null; this.modal = 'echo'; },
+      async kirimEcho() {
+        this.kirim = true; this.hasil = null;
+        const d = new FormData(); d.set('ae', this.e.ae); d.set('host', this.e.host); d.set('port', this.e.port);
+        try { this.hasil = await this.kirimPost('/perangkat/echo', d); }
+        catch (err) { this.hasil = { ok: false, hasil: err.message, saran: '', durasi_ms: 0 }; }
+        finally { this.kirim = false; }
+      },
+    }));
+    // ---------- Pengaturan › Penyedia API ----------
+    Alpine.data('halAPI', () => ({
+      modal: null, f: {}, r: {}, galat: '', galatWH: '', kirim: false, mengetes: false, hasilTes: null, muatUlang: false,
+      salin(t) { salinTeks(t); },
+      dari(el) { const d = el.closest('[data-id]').dataset; return { id: d.id, nama: d.nama, keterangan: d.ket }; },
+      tutup() {
+        if (this.modal === 'rahasia' && this.muatUlang) { location.reload(); return; }
+        this.modal = null;
+      },
+      tambah() { this.f = { baru: true, nama: '', keterangan: '' }; this.galat = ''; this.modal = 'form'; },
+      ubah(el) { this.f = { ...this.dari(el), baru: false }; this.galat = ''; this.modal = 'form'; },
+      tampilRahasia(judul, sub, nilai, sekali) { this.r = { judul, sub, nilai, sekali }; this.muatUlang = sekali; this.modal = 'rahasia'; },
+      async kirimPost(url, data) {
+        const res = await fetch(url, { method: 'POST', headers: { 'X-CSRF-Token': csrf() }, body: data || new FormData() });
+        const j = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(j.error || (res.status === 403 ? 'Akses ditolak, muat ulang halaman' : 'Gagal diproses, coba lagi'));
+        return j;
+      },
+      async simpan(form) {
+        this.kirim = true; this.galat = '';
+        try {
+          const url = this.f.baru ? '/pengaturan/klien' : `/pengaturan/klien/${this.f.id}/ubah`;
+          const j = await this.kirimPost(url, new FormData(form));
+          if (this.f.baru) this.tampilRahasia('Token untuk ' + j.nama, 'Pakai sebagai: Authorization: Bearer <token>', j.token, true);
+          else location.reload();
+        } catch (e) { this.galat = e.message; } finally { this.kirim = false; }
+      },
+      async aksi(url, data) {
+        try { await this.kirimPost(url, data); location.reload(); }
+        catch (e) { showToast('Tidak bisa diproses', e.message, 'error', 6000); }
+      },
+      async tokenBaru(el) {
+        const k = this.dari(el);
+        const ok = await konfirmasi({ judul: `Buat token baru untuk ${k.nama}?`, sub: 'Token lama langsung tidak berlaku. Aplikasi yang masih memakai token lama akan ditolak sampai diganti.',
+          ikon: 'fa-key', warna: 'amber', tombol: 'Buat token baru', ikonTombol: 'fa-key' });
+        if (!ok) return;
+        try { const j = await this.kirimPost(`/pengaturan/klien/${k.id}/token`); this.tampilRahasia('Token baru untuk ' + j.nama, 'Token lama sudah tidak berlaku', j.token, true); }
+        catch (e) { showToast('Tidak bisa diproses', e.message, 'error', 6000); }
+      },
+      async status(el, aktif) {
+        const k = this.dari(el);
+        const ok = await konfirmasi(aktif
+          ? { judul: `Aktifkan ${k.nama}?`, sub: 'Token aplikasi ini berlaku lagi.', ikon: 'fa-circle-check', tombol: 'Aktifkan', ikonTombol: 'fa-circle-check' }
+          : { judul: `Nonaktifkan ${k.nama}?`, sub: 'Semua request dengan token aplikasi ini langsung ditolak (HTTP 401). Bisa diaktifkan lagi kapan saja.', ikon: 'fa-ban', warna: 'amber', tombol: 'Nonaktifkan', ikonTombol: 'fa-ban' });
+        if (!ok) return;
+        const d = new FormData(); d.set('aktif', aktif ? '1' : '0');
+        this.aksi(`/pengaturan/klien/${k.id}/status`, d);
+      },
+      async hapus(el) {
+        const k = this.dari(el);
+        const ok = await konfirmasi({ judul: `Hapus klien ${k.nama}?`, sub: 'Tokennya langsung tidak berlaku dan tidak bisa dikembalikan. Riwayat log tetap tersimpan.',
+          ikon: 'fa-trash-can', warna: 'red', tombol: 'Hapus', ikonTombol: 'fa-trash-can' });
+        if (ok) this.aksi(`/pengaturan/klien/${k.id}/hapus`);
+      },
+      async simpanWH(form) {
+        this.kirim = true; this.galatWH = '';
+        try { await this.kirimPost('/pengaturan/webhook', new FormData(form)); location.reload(); }
+        catch (e) { this.galatWH = e.message; } finally { this.kirim = false; }
+      },
+      async tes() {
+        this.mengetes = true; this.hasilTes = null;
+        try { this.hasilTes = await this.kirimPost('/pengaturan/webhook/tes'); }
+        catch (e) { this.hasilTes = { ok: false, status: 0, durasi_ms: 0, error: e.message }; }
+        finally { this.mengetes = false; }
+      },
+      async lihatSecret() {
+        try { const j = await this.kirimPost('/pengaturan/webhook/secret/lihat'); this.tampilRahasia('Secret webhook', 'Untuk verifikasi X-Bridge-Signature di SIMRS', j.secret, false); }
+        catch (e) { showToast('Tidak bisa ditampilkan', e.message, 'error', 6000); }
+      },
+      async secretBaru(sudahAda) {
+        const ok = await konfirmasi({ judul: sudahAda ? 'Ganti secret webhook?' : 'Buat secret khusus webhook?',
+          sub: 'Mulai sekarang semua webhook ditandatangani dengan secret baru. SIMRS harus memakai secret baru ini, kalau tidak, verifikasi tanda tangan di SIMRS akan gagal.',
+          ikon: 'fa-rotate', warna: 'amber', tombol: sudahAda ? 'Ganti' : 'Buat', ikonTombol: 'fa-key' });
+        if (!ok) return;
+        try { const j = await this.kirimPost('/pengaturan/webhook/secret'); this.tampilRahasia('Secret webhook baru', 'Berikan ke tim SIMRS', j.secret, true); }
+        catch (e) { showToast('Tidak bisa diproses', e.message, 'error', 6000); }
+      },
+    }));
+
+    // ---------- Pengaturan › Katalog Pemeriksaan ----------
+    Alpine.data('halKatalog', () => ({
+      modal: false, f: {}, galat: '', kirim: false, q: '', daftar: [],
+      init() { this.daftar = [...this.$root.querySelectorAll('tbody [data-kode]')].map(e => (e.dataset.kode + ' ' + e.dataset.nama + ' ' + e.dataset.mod).toLowerCase()); },
+      cocok(el) { const q = this.q.trim().toLowerCase(); if (!q) return true; const d = el.dataset; return (d.kode + ' ' + d.nama + ' ' + d.mod).toLowerCase().includes(q); },
+      get kosong() { const q = this.q.trim().toLowerCase(); return q !== '' && this.daftar.length > 0 && !this.daftar.some(t => t.includes(q)); },
+      // meniru dcmtk.Clean: tanpa aksen, tanpa karakter khusus DICOM, spasi dirapikan, dipotong
+      dicom(t, n) { return (t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\x20-\x7e]/g, ' ').replace(/[\^=\[\]\\]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n); },
+      dari(el) { const d = el.closest('[data-kode]').dataset; return { kode: d.kode, nama: d.nama, modalitas: d.mod, station_ae: d.ae, template_temuan: d.tt, template_kesan: d.tk, pakai: +d.pakai }; },
+      tutup() { this.modal = false; },
+      tambah() { this.f = { baru: true, kode: '', nama: '', modalitas: 'DX', station_ae: '', template_temuan: '', template_kesan: '' }; this.galat = ''; this.modal = true; this.$nextTick(() => document.getElementById('kt-kode').focus()); },
+      ubah(el) { this.f = { ...this.dari(el), baru: false }; this.galat = ''; this.modal = true; },
+      async kirimPost(url, data) {
+        const res = await fetch(url, { method: 'POST', headers: { 'X-CSRF-Token': csrf() }, body: data || new FormData() });
+        const j = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(j.error || (res.status === 403 ? 'Akses ditolak, muat ulang halaman' : 'Gagal diproses, coba lagi'));
+        return j;
+      },
+      async simpan(form) {
+        this.kirim = true; this.galat = '';
+        try {
+          const url = this.f.baru ? '/pengaturan/katalog' : `/pengaturan/katalog/${encodeURIComponent(this.f.kode)}/ubah`;
+          await this.kirimPost(url, new FormData(form)); location.reload();
+        } catch (e) { this.galat = e.message; } finally { this.kirim = false; }
+      },
+      async aksi(url, data) {
+        try { await this.kirimPost(url, data); location.reload(); }
+        catch (e) { showToast('Tidak bisa diproses', e.message, 'error', 6000); }
+      },
+      async status(el, aktif) {
+        const k = this.dari(el);
+        const ok = await konfirmasi(aktif
+          ? { judul: `Aktifkan ${k.nama}?`, sub: 'Pemeriksaan ini bisa dipesan lagi dari SIMRS dan order manual.', ikon: 'fa-circle-check', tombol: 'Aktifkan', ikonTombol: 'fa-circle-check' }
+          : { judul: `Nonaktifkan ${k.nama}?`, sub: `Order baru dengan kode ${k.kode} akan ditolak (SIMRS menerima pesan galat). Order yang sudah ada tidak terpengaruh.`, ikon: 'fa-ban', warna: 'amber', tombol: 'Nonaktifkan', ikonTombol: 'fa-ban' });
+        if (!ok) return;
+        const d = new FormData(); d.set('aktif', aktif ? '1' : '0');
+        this.aksi(`/pengaturan/katalog/${encodeURIComponent(k.kode)}/status`, d);
+      },
+      async hapus(el) {
+        const k = this.dari(el);
+        const ok = await konfirmasi({ judul: `Hapus ${k.nama}?`, sub: `Kode ${k.kode} dihapus dari katalog. Belum pernah dipakai di order, jadi tidak ada riwayat yang hilang.`,
+          ikon: 'fa-trash-can', warna: 'red', tombol: 'Hapus', ikonTombol: 'fa-trash-can' });
+        if (ok) this.aksi(`/pengaturan/katalog/${encodeURIComponent(k.kode)}/hapus`);
+      },
+    }));
+
+    // ---------- Pengaturan › Pencocokan Gambar ----------
+    Alpine.data('halCocok', (awal, bawaanP) => {
+      const kunci = f => JSON.stringify([!!f.aktif, +f.jendela_jam, !!f.cek_modalitas, !!f.abaikan_nol_depan]);
+      return {
+        f: { ...awal }, awalKunci: kunci(awal), bawaanKunci: kunci(bawaanP), galat: '', kirim: false, mencoba: false,
+        sim: { rm: '', mod: 'DX', hasil: null },
+        get berubah() { return kunci(this.f) !== this.awalKunci; },
+        get samaBawaan() { return this.awalKunci === this.bawaanKunci && !this.berubah; },
+        async kirimPost(url, data) {
+          const res = await fetch(url, { method: 'POST', headers: { 'X-CSRF-Token': csrf() }, body: data || new FormData() });
+          const j = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(j.error || (res.status === 403 ? 'Akses ditolak, muat ulang halaman' : 'Gagal diproses, coba lagi'));
+          return j;
+        },
+        async simpan(form) {
+          this.kirim = true; this.galat = '';
+          try { await this.kirimPost('/pengaturan/pencocokan', new FormData(form)); location.reload(); }
+          catch (e) { this.galat = e.message; } finally { this.kirim = false; }
+        },
+        async bawaan() {
+          const ok = await konfirmasi({ judul: 'Kembalikan aturan ke bawaan?', sub: 'Aktif, rentang ±24 jam, modalitas harus serasi, nol di depan diabaikan.', ikon: 'fa-rotate-left', warna: 'amber', tombol: 'Kembalikan', ikonTombol: 'fa-rotate-left' });
+          if (!ok) return;
+          try { await this.kirimPost('/pengaturan/pencocokan/bawaan'); location.reload(); }
+          catch (e) { showToast('Tidak bisa diproses', e.message, 'error', 6000); }
+        },
+        async simulasi() {
+          if (!this.sim.rm.trim()) { this.sim.hasil = { hasil: 'Isi No RM dulu', warna: 'abu' }; return; }
+          this.mencoba = true;
+          try { this.sim.hasil = await this.kirimPost('/pengaturan/pencocokan/simulasi', new FormData(this.$refs.form)); }
+          catch (e) { this.sim.hasil = { hasil: e.message, warna: 'merah' }; }
+          finally { this.mencoba = false; }
+        },
+      };
+    });
+    // ---------- Pengaturan › Format Worklist ----------
+    Alpine.data('halWorklist', (awal, bawaanF, mods) => {
+      const isi = x => { const f = JSON.parse(JSON.stringify(x)); f.modalitas = f.modalitas || {}; (mods || []).forEach(m => { f.modalitas[m] = f.modalitas[m] || ''; }); return f; };
+      const kunci = f => { const m = {}; Object.keys(f.modalitas || {}).sort().forEach(k => { if (f.modalitas[k] && f.modalitas[k] !== k) m[k] = f.modalitas[k]; });
+        return JSON.stringify([f.acc_prefix, f.acc_tanggal, +f.acc_digit, !!f.nama_besar, f.no_rm, f.deskripsi, !!f.dokter, f.charset, m]); };
+      return {
+        f: isi(awal), awalKunci: kunci(isi(awal)), bawaanKunci: kunci(isi(bawaanF)), p: {}, memuat: false, kirim: false, galat: '', urut: 0,
+        get berubah() { return kunci(this.f) !== this.awalKunci; },
+        get samaBawaan() { return this.awalKunci === this.bawaanKunci && !this.berubah; },
+        get contohAcc() { const d = new Date(); const y = String(d.getFullYear()), mo = String(d.getMonth() + 1).padStart(2, '0'), da = String(d.getDate()).padStart(2, '0');
+          const tgl = this.f.acc_tanggal === 'YYYYMMDD' ? y + mo + da : y.slice(2) + mo + da;
+          return (this.f.acc_prefix || '') + tgl + '1'.padStart(+this.f.acc_digit || 4, '0'); },
+        get panjangAcc() { return this.contohAcc.length; },
+        async kirimPost(url, data) {
+          const res = await fetch(url, { method: 'POST', headers: { 'X-CSRF-Token': csrf() }, body: data || new FormData() });
+          const j = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(j.error || (res.status === 403 ? 'Akses ditolak, muat ulang halaman' : 'Gagal diproses, coba lagi'));
+          return j;
+        },
+        async pratinjau() {
+          await this.$nextTick();
+          const n = ++this.urut; this.memuat = true;
+          try { const j = await this.kirimPost('/pengaturan/worklist/pratinjau', new FormData(this.$refs.form)); if (n === this.urut) { this.p = j; this.galat = ''; } }
+          catch (e) { if (n === this.urut) this.galat = e.message; }
+          finally { if (n === this.urut) this.memuat = false; }
+        },
+        async simpan(form) {
+          const ok = await konfirmasi({ judul: 'Simpan format worklist?', sub: 'Semua order yang masih menunggu langsung ditulis ulang dengan format baru. Alat akan melihat data baru saat daftar pasien di-refresh.',
+            ikon: 'fa-floppy-disk', tombol: 'Simpan & terapkan', ikonTombol: 'fa-check' });
+          if (!ok) return;
+          this.kirim = true; this.galat = '';
+          try { await this.kirimPost('/pengaturan/worklist', new FormData(form)); location.reload(); }
+          catch (e) { this.galat = e.message; window.scrollTo({ top: 0, behavior: 'smooth' }); } finally { this.kirim = false; }
+        },
+        async bawaan() {
+          const ok = await konfirmasi({ judul: 'Kembalikan ke format bawaan?', sub: 'Accession RAD+YYMMDD+4 digit, nama huruf besar, No RM apa adanya, tanpa pengalihan modalitas. Order menunggu ditulis ulang.',
+            ikon: 'fa-rotate-left', warna: 'amber', tombol: 'Kembalikan', ikonTombol: 'fa-rotate-left' });
+          if (!ok) return;
+          try { await this.kirimPost('/pengaturan/worklist/bawaan'); location.reload(); }
+          catch (e) { showToast('Tidak bisa diproses', e.message, 'error', 6000); }
+        },
+      };
+    });
+
+    // ---------- Pengaturan › Identitas DICOM ----------
+    Alpine.data('halDICOM', () => ({
+      aeBaru: '', galatAlias: '', kirim: false, mengetes: false, hasil: null,
+      salin(t) { salinTeks(t.trim()); },
+      async kirimPost(url, data) {
+        const res = await fetch(url, { method: 'POST', headers: { 'X-CSRF-Token': csrf() }, body: data || new FormData() });
+        const j = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(j.error || (res.status === 403 ? 'Akses ditolak, muat ulang halaman' : 'Gagal diproses, coba lagi'));
+        return j;
+      },
+      async tambahAlias(form) {
+        this.kirim = true; this.galatAlias = '';
+        try { await this.kirimPost('/pengaturan/dicom/alias', new FormData(form)); location.reload(); }
+        catch (e) { this.galatAlias = e.message; } finally { this.kirim = false; }
+      },
+      async hapusAlias(ae) {
+        const ok = await konfirmasi({ judul: `Hapus AE cadangan ${ae}?`, sub: `Alat yang masih memakai AE ${ae} untuk worklist akan ditolak oleh bridge.`,
+          ikon: 'fa-trash-can', warna: 'red', tombol: 'Hapus', ikonTombol: 'fa-trash-can' });
+        if (!ok) return;
+        const d = new FormData(); d.set('ae', ae);
+        try { await this.kirimPost('/pengaturan/dicom/alias/hapus', d); location.reload(); }
+        catch (e) { showToast('Tidak bisa diproses', e.message, 'error', 6000); }
+      },
+      async echo(form) {
+        this.mengetes = true; this.hasil = null;
+        try { this.hasil = await this.kirimPost('/pengaturan/dicom/echo', new FormData(form)); }
+        catch (e) { this.hasil = { ok: false, hasil: e.message, saran: '', durasi_ms: 0, detail: '' }; }
+        finally { this.mengetes = false; }
+      },
+    }));
+
+    // ---------- Pengaturan › Log API ----------
+    Alpine.data('halLogAPI', () => ({
+      modal: false, memuat: false, d: {},
+      salin(t) { salinTeks(t); },
+      async buka(id) {
+        this.d = {}; this.memuat = true; this.modal = true;
+        try {
+          const r = await fetch(`/pengaturan/log/${id}`);
+          const j = await r.json();
+          if (!r.ok) throw new Error(j.error || 'Gagal memuat');
+          this.d = j;
+        } catch (e) { this.modal = false; showToast('Tidak bisa dibuka', e.message, 'error'); }
+        finally { this.memuat = false; }
       },
     }));
   });

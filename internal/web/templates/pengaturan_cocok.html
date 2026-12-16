@@ -1,0 +1,107 @@
+{{template "top" .}}
+<div x-data="halCocok({{.PJSON}}, {{.BawaanJSON}})">
+  {{template "peng_head" .}}
+
+  <div class="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-4">
+    {{template "kartu" (dict "judul" "Pencocokan No RM" "nilai" (or (and .P.Aktif "Aktif") "Mati") "ikon" "fa-link")}}
+    {{template "kartu" (dict "judul" "Cocok otomatis (30 hari)" "nilai" .Otomatis "ikon" "fa-wand-magic-sparkles")}}
+    {{template "kartu" (dict "judul" "Dicocokkan manual (30 hari)" "nilai" .Manual "ikon" "fa-hand-pointer")}}
+    {{template "kartu" (dict "judul" "Gambar nyasar sekarang" "nilai" .Nyasar "ikon" "fa-compass" "akhir" true)}}
+  </div>
+
+  <div class="mt-4 flex items-start gap-2.5 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2.5 text-xs text-sky-900 sm:px-4">
+    <i class="fa-solid fa-circle-info mt-0.5 text-sky-600"></i>
+    <div class="space-y-1">
+      <p>Saat gambar masuk, bridge mencari ordernya berurutan: <b>1.</b> Study UID dari worklist bridge, <b>2.</b> Accession Number, <b>3.</b> <b>No RM</b> (aturan di halaman ini).</p>
+      <p>Langkah 3 dipakai bila alat mengambil daftar pasien dari sistem lain, sehingga nomor di gambar bukan buatan bridge. Gambar hanya dicocokkan otomatis bila <b>tepat satu</b> order yang memenuhi syarat. Kalau lebih dari satu atau tidak ada, gambar masuk <a href="/nyasar" class="font-semibold underline">Gambar Nyasar</a> untuk dipilih petugas.</p>
+      <p>Bila order baru dibuat <b>setelah</b> pasien difoto (mis. IGD), gambar nyasarnya juga dicocokkan otomatis dengan aturan yang sama.</p>
+    </div>
+  </div>
+
+  <form @submit.prevent="simpan($el)" @change="sim.hasil && simulasi()" x-ref="form" class="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-5">
+    <div class="min-w-0 space-y-4 xl:col-span-3">
+      <p x-show="galat" x-cloak x-text="galat" role="alert" class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700"></p>
+
+      <section class="rounded-lg border border-gray-200 bg-white shadow-sm" aria-labelledby="jAturan">
+        <div class="border-b border-gray-200 px-3 py-3 sm:px-4 md:px-6">
+          <h3 id="jAturan" class="text-base font-medium text-gray-900"><i class="fa-solid fa-link mr-2 text-emerald-600"></i>Aturan pencocokan lewat No RM</h3>
+          <p class="text-xs text-gray-500">Berlaku untuk gambar yang masuk setelah disimpan. Gambar yang sudah ada tidak berubah.</p>
+        </div>
+        <div class="space-y-3 p-3 sm:p-4 md:px-6">
+          <label class="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-gray-200 px-3 py-2.5 hover:bg-gray-50">
+            <span><span class="block text-xs font-semibold text-gray-800">Cocokkan otomatis lewat No RM</span><span class="block text-[11px] text-gray-500">Matikan bila hanya ingin mencocokkan lewat Study UID / accession</span></span>
+            <input type="checkbox" x-model="f.aktif" class="peer sr-only">
+            <span class="relative h-6 w-11 shrink-0 rounded-full bg-gray-300 transition peer-checked:bg-emerald-600 peer-focus-visible:ring-2 peer-focus-visible:ring-emerald-500/40 after:absolute after:left-0.5 after:top-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow after:transition peer-checked:after:translate-x-5"></span>
+          </label>
+          <input type="hidden" name="aktif" :value="f.aktif ? '1' : '0'">
+
+          <div :class="!f.aktif && 'pointer-events-none opacity-50'" class="space-y-3">
+            <div>
+              <label for="c-jendela" class="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-gray-700">Rentang waktu order</label>
+              <select id="c-jendela" name="jendela_jam" x-model.number="f.jendela_jam" class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-xs font-medium text-gray-800 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 sm:w-72">
+                <option value="6">±6 jam dari waktu foto</option>
+                <option value="12">±12 jam dari waktu foto</option>
+                <option value="24">±24 jam dari waktu foto (bawaan)</option>
+                <option value="48">±48 jam dari waktu foto</option>
+                <option value="72">±72 jam dari waktu foto</option>
+              </select>
+              <p class="mt-1 text-[11px] text-gray-400">Hanya order dengan jadwal dalam rentang ini yang dipertimbangkan. Makin sempit, makin kecil risiko salah pasang ke order lama.</p>
+            </div>
+            <label class="flex cursor-pointer items-start gap-3 rounded-lg border border-gray-200 px-3 py-2.5 hover:bg-gray-50">
+              <input type="checkbox" x-model="f.cek_modalitas" class="mt-0.5 h-4 w-4 rounded border-gray-300 text-emerald-600 focus:ring-emerald-500">
+              <span><span class="block text-xs font-semibold text-gray-800">Modalitas harus serasi</span><span class="block text-[11px] text-gray-500">Gambar rontgen (DX/CR) tidak dipasang ke order CT/USG pasien yang sama. DX dan CR dianggap serasi.</span></span>
+            </label>
+            <input type="hidden" name="cek_modalitas" :value="f.cek_modalitas ? '1' : '0'">
+            <label class="flex cursor-pointer items-start gap-3 rounded-lg border border-gray-200 px-3 py-2.5 hover:bg-gray-50">
+              <input type="checkbox" x-model="f.abaikan_nol_depan" class="mt-0.5 h-4 w-4 rounded border-gray-300 text-emerald-600 focus:ring-emerald-500">
+              <span><span class="block text-xs font-semibold text-gray-800">Abaikan nol di depan No RM</span><span class="block text-[11px] text-gray-500"><span class="font-mono">0-12-34-56</span> dianggap sama dengan <span class="font-mono">12-34-56</span>. Tanda baca (strip, titik, spasi) selalu diabaikan.</span></span>
+            </label>
+            <input type="hidden" name="abaikan_nol_depan" :value="f.abaikan_nol_depan ? '1' : '0'">
+          </div>
+        </div>
+      </section>
+
+      <div class="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <button type="button" @click="bawaan()" :disabled="samaBawaan" class="inline-flex items-center justify-center rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-xs font-semibold text-gray-600 hover:border-amber-300 hover:text-amber-700 disabled:cursor-not-allowed disabled:opacity-50"><i class="fa-solid fa-rotate-left mr-1.5"></i>Kembalikan ke bawaan</button>
+        <div class="flex items-center gap-2">
+          <span x-show="berubah" x-cloak class="text-xs text-amber-700"><i class="fa-solid fa-circle-exclamation mr-1"></i>Belum disimpan</span>
+          <button type="submit" :disabled="kirim || !berubah" class="inline-flex grow items-center justify-center rounded-xl bg-gradient-to-r from-emerald-800 to-emerald-700 px-5 py-2.5 text-xs font-semibold text-white shadow-md shadow-emerald-900/20 hover:from-emerald-700 hover:to-emerald-600 disabled:opacity-50 sm:grow-0"><i class="fa-solid mr-2 text-emerald-300" :class="kirim ? 'fa-spinner fa-spin' : 'fa-floppy-disk'"></i>Simpan</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="min-w-0 xl:col-span-2">
+      <section class="rounded-lg border border-gray-200 bg-white shadow-sm" aria-labelledby="jSim">
+        <div class="border-b border-gray-200 px-3 py-3 sm:px-4">
+          <h3 id="jSim" class="text-base font-medium text-gray-900"><i class="fa-solid fa-flask mr-2 text-emerald-600"></i>Coba aturan</h3>
+          <p class="text-xs text-gray-500">Apa yang terjadi bila <b>sekarang</b> masuk gambar dengan No RM ini? Memakai aturan di form (walau belum disimpan). Tidak mengubah data.</p>
+        </div>
+        <div class="space-y-3 p-3 sm:p-4">
+          <div class="grid grid-cols-[1fr_7rem] gap-2">
+            <div><label for="s-rm" class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-gray-700">No RM di gambar</label>
+              <input id="s-rm" name="sim_rm" x-model="sim.rm" @keydown.enter.prevent="simulasi()" autocomplete="off" placeholder="mis. 0-12-34-56" class="w-full rounded-lg border border-gray-200 px-3 py-2 font-mono text-xs focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/30"></div>
+            <div><label for="s-mod" class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-gray-700">Modalitas</label>
+              <select id="s-mod" name="sim_mod" x-model="sim.mod" class="w-full rounded-lg border border-gray-200 bg-white px-2 py-2 text-xs focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/30">
+                {{range .Modalitas}}<option value="{{.Kode}}">{{.Kode}}</option>{{end}}
+              </select></div>
+          </div>
+          <button type="button" @click="simulasi()" :disabled="mencoba" class="inline-flex w-full items-center justify-center rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-white hover:bg-primary-light disabled:opacity-60"><i class="fa-solid mr-2 text-secondary" :class="mencoba ? 'fa-spinner fa-spin' : 'fa-flask'"></i>Coba</button>
+          <template x-if="sim.hasil">
+            <div class="space-y-2">
+              <p class="rounded-lg px-3 py-2 text-xs" :class="{'bg-emerald-50 text-emerald-800': sim.hasil.warna==='hijau', 'bg-amber-50 text-amber-800': sim.hasil.warna==='amber', 'bg-gray-100 text-gray-600': sim.hasil.warna==='abu', 'bg-red-50 text-red-700': sim.hasil.warna==='merah'}" x-text="sim.hasil.hasil"></p>
+              <p class="text-[11px] text-gray-500" x-show="sim.hasil.norm">No RM dibandingkan sebagai <span class="rounded bg-gray-100 px-1 font-mono text-gray-700" x-text="sim.hasil.norm"></span></p>
+              <template x-for="k in (sim.hasil.kandidat || [])" :key="k.Accession">
+                <div class="rounded-lg border border-gray-200 px-3 py-2 text-xs">
+                  <p class="font-semibold text-gray-900" x-text="k.Nama"></p>
+                  <p class="text-[11px] text-gray-500"><span class="font-mono" x-text="k.Accession"></span> · RM <span x-text="k.NoRM"></span> · <span x-text="k.Pemeriksaan + ' (' + k.Modalitas + ')'"></span></p>
+                  <p class="text-[11px] text-gray-400" x-text="'jadwal ' + k.Jadwal + ' · ' + k.Status"></p>
+                </div>
+              </template>
+            </div>
+          </template>
+        </div>
+      </section>
+    </div>
+  </form>
+</div>
+{{template "bottom" .}}

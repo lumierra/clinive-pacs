@@ -37,6 +37,6 @@ ENV TZ=Asia/Jakarta \
 USER bridge
 VOLUME /data
 EXPOSE 8080 8081 11112 11113 11114
-HEALTHCHECK --interval=30s --timeout=5s CMD echoscu -q -aec "${BRIDGE_AE_TITLE:-BRIDGE}" localhost "${BRIDGE_STORE_PORT:-11112}" && echoscu -q -aec "${BRIDGE_AE_TITLE:-BRIDGE}" localhost "${BRIDGE_WORKLIST_PORT:-11113}" || exit 1
+HEALTHCHECK --interval=30s --timeout=5s CMD echoscu -q -aet HEALTHCHECK -aec "${BRIDGE_AE_TITLE:-BRIDGE}" localhost "${BRIDGE_STORE_PORT:-11112}" && echoscu -q -aet HEALTHCHECK -aec "${BRIDGE_AE_TITLE:-BRIDGE}" localhost "${BRIDGE_WORKLIST_PORT:-11113}" || exit 1
 ENTRYPOINT ["bridge"]
 CMD ["serve"]

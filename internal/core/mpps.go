@@ -115,7 +115,7 @@ func (c *Core) applyMPPS(ctx context.Context, path string) error {
 
 // enqueueStatus mengabari SIMRS perubahan status order (mis. sedang difoto).
 func (c *Core) enqueueStatus(ctx context.Context, tx pgx.Tx, o *store.Order, status string) error {
-	if c.Cfg.WebhookURL == "" {
+	if c.WebhookURL(ctx) == "" {
 		return nil
 	}
 	return c.Store.Enqueue(ctx, tx, "order.status", map[string]any{

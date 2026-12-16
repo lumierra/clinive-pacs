@@ -261,7 +261,7 @@ func (s *Server) laporanPage(w http.ResponseWriter, r *http.Request, se *session
 func (s *Server) daftarModalitas() []string {
 	ada := map[string]bool{}
 	var out []string
-	for _, k := range s.Core.Cfg.KatalogList {
+	for _, k := range s.Core.Katalog() {
 		if !ada[k.Modalitas] {
 			ada[k.Modalitas] = true
 			out = append(out, k.Modalitas)

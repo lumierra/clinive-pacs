@@ -1,0 +1,224 @@
+{{template "top" .}}
+<div x-data="halPerangkat" @keydown.escape.window="tutup()">
+  <div class="mb-4 flex flex-col items-start justify-between gap-3 sm:mb-6 sm:flex-row sm:items-center lg:mb-4">
+    {{template "pagehead" (dict "ikon" "fa-x-ray" "judul" "Perangkat" "sub" "Alat radiologi yang terhubung ke bridge dan riwayat sambungannya")}}
+    {{if .Admin}}
+    <button type="button" @click="tambah()" class="inline-flex items-center justify-center whitespace-nowrap rounded-lg bg-primary px-3 py-2 text-xs font-medium text-white transition-transform duration-300 hover:scale-105 hover:bg-primary-light focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 sm:px-4">
+      <i class="fa-solid fa-plus mr-1.5"></i>Daftarkan <span class="hidden sm:inline">&nbsp;Perangkat</span>
+    </button>
+    {{end}}
+  </div>
+
+  <div class="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-4">
+    {{template "kartu" (dict "judul" "Perangkat terdaftar" "nilai" (index .Jml "total") "sub" (printf "%d baru" (index .Jml "baru")) "ikon" "fa-x-ray")}}
+    {{template "kartu" (dict "judul" "Aktif 24 jam" "nilai" (index .Jml "aktif") "ikon" "fa-signal")}}
+    {{template "kartu" (dict "judul" "Pemeriksaan hari ini" "nilai" (index .Jml "gambar") "ikon" "fa-images")}}
+    {{template "kartu" (dict "judul" "Ditolak 24 jam" "nilai" (index .Jml "ditolak") "ikon" "fa-triangle-exclamation" "akhir" true)}}
+  </div>
+
+  {{range .Masalah}}
+  <div class="mt-3 flex items-start gap-2.5 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-xs text-red-900 sm:px-4" role="alert">
+    <i class="fa-solid fa-triangle-exclamation mt-0.5 text-red-600"></i>
+    <div class="min-w-0">
+      <p><b class="font-mono">{{if .Calling}}{{.Calling}}{{else}}(tanpa AE){{end}}</b>{{if .Alamat}} <span class="text-red-700">({{.Alamat}})</span>{{end}} · {{.Teks}} · <span class="text-red-700">{{tglp (ptrWaktu .At)}}</span></p>
+      {{if .Saran}}<p class="mt-0.5 text-red-800">{{.Saran}}</p>{{end}}
+    </div>
+  </div>
+  {{end}}
+
+  <section class="mt-4 rounded-lg border border-gray-200 bg-white shadow-sm" aria-labelledby="judulPerangkat">
+    <div class="flex flex-col gap-2 border-b border-gray-200 px-3 py-3 sm:px-4 md:flex-row md:items-center md:justify-between md:px-6">
+      <div>
+        <h3 id="judulPerangkat" class="text-base font-medium text-gray-900">Daftar perangkat</h3>
+        <p class="text-xs text-gray-500">Alat baru tercatat otomatis saat pertama kali mengirim gambar, mengambil worklist, atau melapor MPPS ke bridge.</p>
+      </div>
+    </div>
+
+    {{if .List}}
+    <div class="divide-y divide-gray-100">
+      {{range .List}}
+      <div class="flex flex-col gap-3 px-3 py-3 sm:px-4 md:px-6 xl:flex-row xl:items-center" {{template "pr_data" .}}>
+        <div class="flex min-w-0 flex-1 items-start gap-3">
+          <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl {{if baruSaja .TerakhirTerlihat}}bg-emerald-100 text-emerald-700{{else}}bg-gray-100 text-gray-400{{end}}"><i class="fa-solid fa-x-ray"></i></span>
+          <div class="min-w-0">
+            <p class="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span class="truncate text-sm font-semibold text-gray-900">{{if .Nama}}{{.Nama}}{{else}}<span class="text-gray-500">Belum diberi nama</span>{{end}}</span>
+              {{if .Modalitas}}<span class="inline-flex items-center rounded-md bg-emerald-100 px-2 py-0.5 font-mono text-[11px] font-bold text-emerald-800">{{.Modalitas}}</span>{{end}}
+              {{if .Otomatis}}<span class="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">Baru terdeteksi</span>{{end}}
+            </p>
+            <p class="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-gray-500">
+              <span title="AE Title alat"><i class="fa-solid fa-tag mr-1"></i><span class="font-mono text-gray-700">{{.AE}}</span></span>
+              <span title="Alamat terakhir"><i class="fa-solid fa-network-wired mr-1"></i><span class="font-mono">{{if .Alamat}}{{.Alamat}}{{else}}—{{end}}</span></span>
+              {{if .Lokasi}}<span><i class="fa-solid fa-location-dot mr-1"></i>{{.Lokasi}}</span>{{end}}
+            </p>
+            {{if .Catatan}}<p class="mt-0.5 text-[11px] text-gray-400">{{.Catatan}}</p>{{end}}
+          </div>
+        </div>
+        <div class="grid grid-cols-3 gap-2 text-[11px] sm:max-w-md xl:w-[22rem] xl:shrink-0">
+          {{template "pr_layanan" (dict "ikon" "fa-image" "label" "Gambar" "t" .TerakhirGambar)}}
+          {{template "pr_layanan" (dict "ikon" "fa-list-ul" "label" "Worklist" "t" .TerakhirWorklist)}}
+          {{template "pr_layanan" (dict "ikon" "fa-signal" "label" "MPPS" "t" .TerakhirMPPS)}}
+        </div>
+        <div class="flex items-center justify-between gap-3 xl:shrink-0 xl:justify-end">
+          <div class="whitespace-nowrap text-[11px] text-gray-500 xl:w-36 xl:text-right">
+            <p><b class="text-sm text-gray-900">{{.GambarHariIni}}</b> hari ini · {{.StudiTotal}} total</p>
+            <p>{{if .TerakhirTerlihat}}terlihat {{sejak (deref0 .TerakhirTerlihat)}} lalu{{else}}belum pernah terhubung{{end}}</p>
+            {{if .Ditolak24}}<p class="font-semibold text-red-600">{{.Ditolak24}} ditolak (24 jam)</p>{{end}}
+          </div>
+          <div class="flex items-center gap-1">
+            {{if $.BolehEcho}}<button type="button" @click="echo($el)" title="Tes koneksi (C-ECHO) ke alat" aria-label="Tes koneksi {{.AE}}" class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-sky-600 hover:bg-sky-50"><i class="fa-solid fa-satellite-dish"></i></button>{{end}}
+            <button type="button" @click="saring('{{.AE}}')" title="Lihat riwayat sambungan alat ini" aria-label="Riwayat {{.AE}}" class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100"><i class="fa-solid fa-clock-rotate-left"></i></button>
+            {{if $.Admin}}
+            <button type="button" @click="ubah($el)" title="Ubah" aria-label="Ubah {{.AE}}" class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-primary hover:bg-emerald-50"><i class="fa-solid fa-pen-to-square"></i></button>
+            <button type="button" @click="hapus($el)" title="Hapus dari daftar" aria-label="Hapus {{.AE}}" class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-red-500 hover:bg-red-50"><i class="fa-solid fa-trash-can"></i></button>
+            {{end}}
+          </div>
+        </div>
+      </div>
+      {{end}}
+    </div>
+    {{else}}
+    <div class="px-4 py-10 text-center text-gray-400"><i class="fa-solid fa-x-ray text-3xl"></i><p class="mt-2 text-sm">Belum ada alat yang terhubung.</p><p class="text-xs">Alat akan muncul otomatis begitu mengirim gambar atau mengambil worklist dari bridge (AE {{.AE}}).</p></div>
+    {{end}}
+  </section>
+
+  <section class="mt-4 rounded-lg border border-gray-200 bg-white shadow-sm" aria-labelledby="judulKontak" id="riwayat">
+    <div class="flex flex-col gap-2 border-b border-gray-200 px-3 py-3 sm:px-4 md:flex-row md:items-center md:justify-between md:px-6">
+      <div>
+        <h3 id="judulKontak" class="text-base font-medium text-gray-900">Riwayat sambungan</h3>
+        <p class="text-xs text-gray-500">200 sambungan terakhir dari alat ke bridge, termasuk yang ditolak. Disimpan 90 hari.</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <span x-show="fAE" x-cloak class="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-2.5 py-1 text-[11px] font-semibold text-emerald-800">AE <span class="font-mono" x-text="fAE"></span>
+          <button type="button" @click="fAE=''" class="text-emerald-700 hover:text-red-600" aria-label="Hapus saringan"><i class="fa-solid fa-xmark"></i></button></span>
+        {{template "pilih_buka" (dict "w" "w-40")}}
+        <select x-ref="sel" x-model="fLay" class="hidden" aria-label="Layanan">
+          <option value="">Semua layanan</option>
+          <option value="GAMBAR">Kirim gambar</option>
+          <option value="WORKLIST">Worklist</option>
+          <option value="MPPS">MPPS</option>
+        </select>
+        {{template "pilih_tutup" "filter"}}
+        <label class="inline-flex items-center gap-1.5 text-xs text-gray-600"><input type="checkbox" x-model="fTolak" class="accent-emerald-700"> Hanya ditolak</label>
+      </div>
+    </div>
+    <div class="max-h-[32rem] divide-y divide-gray-100 overflow-y-auto">
+      {{range .Kontak}}
+      <div class="flex items-start gap-3 px-3 py-2.5 text-xs sm:px-4 md:px-6" data-ae="{{.Calling}}" data-lay="{{.Layanan}}" data-ok="{{if .Diterima}}1{{else}}0{{end}}" x-show="cocok($el)">
+        <span class="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg {{warnaKontak .Warna}}"><i class="fa-solid {{.Ikon}} text-[11px]"></i></span>
+        <div class="min-w-0 flex-1">
+          <p class="font-medium text-gray-900">{{.Teks}}</p>
+          <p class="mt-0.5 break-words text-[11px] text-gray-500"><span class="font-mono text-gray-700">{{if .Calling}}{{.Calling}}{{else}}?{{end}}</span>{{if .Nama}} ({{.Nama}}){{end}} → <span class="font-mono">{{.Called}}</span>{{if .Alamat}} · dari <span class="font-mono">{{.Alamat}}</span>{{end}}<span class="sm:hidden"> · {{tglp (ptrWaktu .At)}}</span></p>
+          {{if .Saran}}<p class="mt-0.5 text-[11px] text-red-700">{{.Saran}}</p>{{end}}
+        </div>
+        <span class="hidden shrink-0 whitespace-nowrap text-[11px] text-gray-400 sm:block">{{tglp (ptrWaktu .At)}}</span>
+      </div>
+      {{else}}
+      <div class="px-4 py-8 text-center text-xs text-gray-400"><i class="fa-regular fa-folder-open text-2xl"></i><p class="mt-2">Belum ada sambungan tercatat. Pencatatan dimulai sejak fitur ini dipasang.</p></div>
+      {{end}}
+      <p x-show="kosong" x-cloak class="px-4 py-8 text-center text-xs text-gray-400">Tidak ada sambungan untuk saringan ini</p>
+    </div>
+  </section>
+
+  <!-- modal tambah / ubah -->
+  {{if .Admin}}
+  <div x-show="modal==='form'" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-gray-600/50 p-2 sm:p-6" role="dialog" aria-modal="true" aria-labelledby="judulFormPr">
+    <form @submit.prevent="simpan($el)" class="flex max-h-full w-full max-w-2xl flex-col rounded-lg border-t-4 border-teal-500 bg-white shadow-2xl">
+      <div class="flex items-center justify-between rounded-t-lg bg-gradient-to-r from-teal-50 to-blue-50 px-3 py-2">
+        <div class="flex items-center gap-3"><span class="flex h-10 w-10 items-center justify-center rounded-full bg-teal-100"><i class="fa-solid fa-x-ray text-lg text-teal-600"></i></span>
+          <h3 id="judulFormPr" class="text-sm font-bold text-gray-800" x-text="f.baru ? 'Daftarkan Perangkat' : 'Ubah Perangkat'"></h3></div>
+        <button type="button" @click="tutup()" class="p-2 text-gray-400 hover:text-teal-500" aria-label="Tutup"><i class="fa-solid fa-circle-xmark text-xl"></i></button>
+      </div>
+      <div class="min-h-0 overflow-y-auto p-3 sm:p-4">
+        <p x-show="galat" x-text="galat" role="alert" class="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700"></p>
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div>
+            <label for="pr-ae" class="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-gray-700">AE Title alat <span class="text-red-500">*</span></label>
+            <input id="pr-ae" name="ae" x-model="f.ae" :readonly="!f.baru" required maxlength="16" autocomplete="off" spellcheck="false" placeholder="mis. DX-RUANG1"
+              :class="f.baru ? 'bg-white' : 'bg-gray-100 text-gray-500'"
+              class="w-full rounded-lg border border-gray-200 px-3 py-2.5 font-mono text-xs font-medium text-gray-800 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/30">
+            <p class="mt-1 text-[11px] text-gray-400" x-text="f.baru ? 'Persis seperti di pengaturan alat (huruf besar/kecil berpengaruh)' : 'AE Title adalah identitas yang dikirim alat, tidak bisa diubah'"></p>
+          </div>
+          <div>
+            <label for="pr-mod" class="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-gray-700">Modalitas</label>
+            <select id="pr-mod" name="modalitas" x-model="f.modalitas"
+              class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-xs font-medium text-gray-800 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/30">
+              <option value="">— belum diisi —</option>
+              {{range .Modalitas}}<option value="{{.Kode}}">{{.Kode}} · {{.Nama}}</option>{{end}}
+            </select>
+          </div>
+          <div>
+            <label for="pr-nama" class="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-gray-700">Nama perangkat</label>
+            <input id="pr-nama" name="nama" x-model="f.nama" maxlength="80" autocomplete="off" placeholder="mis. Rontgen mobile FDR Go PLUS"
+              class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-xs font-medium text-gray-800 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/30">
+          </div>
+          <div>
+            <label for="pr-lok" class="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-gray-700">Lokasi</label>
+            <input id="pr-lok" name="lokasi" x-model="f.lokasi" maxlength="80" autocomplete="off" placeholder="mis. Ruang Radiologi 1"
+              class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-xs font-medium text-gray-800 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/30">
+          </div>
+          <div>
+            <label for="pr-alamat" class="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-gray-700">IP alat</label>
+            <input id="pr-alamat" name="alamat" x-model="f.alamat" maxlength="253" autocomplete="off" spellcheck="false" placeholder="mis. 192.168.1.20"
+              class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 font-mono text-xs font-medium text-gray-800 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/30">
+            <p class="mt-1 text-[11px] text-gray-400">Diperbarui otomatis setiap alat terhubung</p>
+          </div>
+          <div>
+            <label for="pr-port" class="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-gray-700">Port DICOM alat</label>
+            <input id="pr-port" name="port_echo" x-model="f.port_echo" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="kosong = belum tahu"
+              class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 font-mono text-xs font-medium text-gray-800 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/30">
+            <p class="mt-1 text-[11px] text-gray-400">Untuk tes C-ECHO dari bridge ke alat (tidak semua alat punya)</p>
+          </div>
+          <div class="sm:col-span-2">
+            <label for="pr-cat" class="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-gray-700">Catatan</label>
+            <textarea id="pr-cat" name="catatan" x-model="f.catatan" rows="2" maxlength="300" placeholder="mis. kontak teknisi vendor, nomor seri"
+              class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-xs text-gray-800 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/30"></textarea>
+          </div>
+        </div>
+      </div>
+      <div class="flex items-center justify-end gap-2 rounded-b-lg border-t bg-gradient-to-r from-gray-50 to-teal-50 px-3 py-2">
+        <button type="button" @click="tutup()" class="w-1/2 rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-500 hover:border-red-200 hover:bg-red-50 hover:text-red-500 sm:w-auto"><i class="fa-solid fa-xmark mr-1.5"></i>Batal</button>
+        <button type="submit" :disabled="kirim" class="inline-flex w-1/2 items-center justify-center rounded-xl bg-gradient-to-r from-emerald-800 to-emerald-700 px-4 py-2 text-xs font-semibold text-white shadow-md shadow-emerald-900/20 hover:from-emerald-700 hover:to-emerald-600 disabled:opacity-60 sm:w-auto"><i class="fa-solid mr-2 text-emerald-300" :class="kirim ? 'fa-spinner fa-spin' : 'fa-check'"></i>Simpan</button>
+      </div>
+    </form>
+  </div>
+  {{end}}
+
+  <!-- modal hasil tes koneksi -->
+  <div x-show="modal==='echo'" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-gray-600/50 p-2 sm:p-6" role="dialog" aria-modal="true" aria-labelledby="judulEcho">
+    <form @submit.prevent="kirimEcho()" class="w-full max-w-md rounded-lg border-t-4 border-sky-500 bg-white shadow-2xl">
+      <div class="flex items-center justify-between rounded-t-lg bg-gradient-to-r from-sky-50 to-blue-50 px-3 py-2">
+        <div class="flex items-center gap-3"><span class="flex h-10 w-10 items-center justify-center rounded-full bg-sky-100"><i class="fa-solid fa-satellite-dish text-lg text-sky-600"></i></span>
+          <h3 id="judulEcho" class="text-sm font-bold text-gray-800">Tes koneksi ke <span class="font-mono" x-text="e.ae"></span></h3></div>
+        <button type="button" @click="tutup()" class="p-2 text-gray-400 hover:text-sky-500" aria-label="Tutup"><i class="fa-solid fa-circle-xmark text-xl"></i></button>
+      </div>
+      <div class="space-y-3 p-3 sm:p-4">
+        <p class="text-[11px] text-gray-500">Bridge mengirim C-ECHO ke alat. Hanya bisa bila alat menyediakan layanan DICOM (mis. untuk menerima gambar balik). Arah sebaliknya dites dari alat dengan tombol Verify/Echo ke {{.AE}}.</p>
+        <div class="grid grid-cols-[1fr_6rem] gap-2">
+          <div><label for="ec-host" class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-gray-700">IP alat</label>
+            <input id="ec-host" x-model="e.host" required class="w-full rounded-lg border border-gray-200 px-3 py-2 font-mono text-xs focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/30"></div>
+          <div><label for="ec-port" class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-gray-700">Port</label>
+            <input id="ec-port" x-model="e.port" required inputmode="numeric" class="w-full rounded-lg border border-gray-200 px-3 py-2 font-mono text-xs focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/30"></div>
+        </div>
+        <div x-show="hasil" x-cloak class="rounded-lg px-3 py-2 text-xs" :class="hasil && hasil.ok ? 'bg-emerald-50 text-emerald-800' : 'bg-red-50 text-red-800'">
+          <p class="font-semibold"><i class="fa-solid mr-1" :class="hasil && hasil.ok ? 'fa-circle-check' : 'fa-circle-xmark'"></i><span x-text="hasil && hasil.hasil"></span> <span class="font-normal opacity-70" x-text="hasil ? '(' + hasil.durasi_ms + ' ms)' : ''"></span></p>
+          <p x-show="hasil && hasil.saran" x-text="hasil && hasil.saran" class="mt-0.5"></p>
+        </div>
+      </div>
+      <div class="flex items-center justify-end gap-2 rounded-b-lg border-t bg-gray-50 px-3 py-2">
+        <button type="button" @click="tutup()" class="rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-500 hover:bg-gray-100">Tutup</button>
+        <button type="submit" :disabled="kirim" class="inline-flex items-center rounded-xl bg-sky-600 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-500 disabled:opacity-60"><i class="fa-solid mr-2" :class="kirim ? 'fa-spinner fa-spin' : 'fa-satellite-dish'"></i>Kirim C-ECHO</button>
+      </div>
+    </form>
+  </div>
+</div>
+{{template "bottom" .}}
+
+{{define "pr_data"}}data-id="{{.ID}}" data-ae="{{.AE}}" data-nama="{{.Nama}}" data-mod="{{.Modalitas}}" data-lok="{{.Lokasi}}" data-alamat="{{.Alamat}}" data-port="{{if .PortEcho}}{{.PortEcho}}{{end}}" data-cat="{{.Catatan}}"{{end}}
+
+{{define "pr_layanan"}}
+<div class="rounded-lg border px-2 py-1.5 {{if .t}}border-emerald-200 bg-emerald-50/60{{else}}border-gray-200 bg-gray-50{{end}}">
+  <p class="font-semibold {{if .t}}text-emerald-800{{else}}text-gray-400{{end}}"><i class="fa-solid {{.ikon}} mr-1"></i>{{.label}}</p>
+  <p class="truncate {{if .t}}text-gray-600{{else}}text-gray-400{{end}}">{{if .t}}{{sejak (deref0 .t)}} lalu{{else}}belum{{end}}</p>
+</div>
+{{end}}

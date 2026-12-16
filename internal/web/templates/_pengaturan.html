@@ -1,0 +1,41 @@
+{{/* Kepala halaman Pengaturan + tab antar-bagian */}}
+{{define "peng_head"}}
+<div class="mb-4 sm:mb-6 lg:mb-4">
+  {{template "pagehead" (dict "ikon" "fa-sliders" "judul" "Pengaturan" "sub" "Sambungan bridge dengan SIMRS/RME dan alat radiologi")}}
+</div>
+<nav class="mb-4 flex w-full overflow-x-auto rounded-xl bg-gray-100 p-1 text-xs font-semibold sm:w-fit sm:max-w-full" aria-label="Bagian pengaturan">
+  {{range .Tabs}}
+  <a href="{{.URL}}" {{if eq .Key $.Tab}}aria-current="page"{{end}}
+    class="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-4 py-2 {{if eq .Key $.Tab}}bg-secondary text-white shadow-sm{{else}}text-gray-600 hover:text-primary{{end}}"><i class="fa-solid {{.Ikon}}"></i>{{.Label}}</a>
+  {{end}}
+  {{range .TabsSegera}}
+  <span title="Segera dibuat" class="inline-flex cursor-not-allowed items-center gap-1.5 whitespace-nowrap rounded-lg px-4 py-2 text-gray-400"><i class="fa-solid {{.Ikon}}"></i>{{.Label}}<span class="rounded-full bg-gray-200 px-1.5 py-px text-[9px] font-bold uppercase tracking-wide text-gray-500">segera</span></span>
+  {{end}}
+</nav>
+{{end}}
+
+{{define "httpbadge"}}
+{{if eq . 0}}<span class="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-red-100 px-2.5 py-0.5 text-[11px] font-semibold text-red-700"><i class="fa-solid fa-plug-circle-xmark"></i> Tidak tersambung</span>
+{{else if and (ge . 200) (le . 299)}}<span class="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-green-100 px-2.5 py-0.5 text-[11px] font-semibold text-green-800"><i class="fa-solid fa-circle-check"></i> {{.}}</span>
+{{else if and (ge . 400) (le . 499)}}<span class="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800"><i class="fa-solid fa-triangle-exclamation"></i> {{.}}</span>
+{{else}}<span class="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-red-100 px-2.5 py-0.5 text-[11px] font-semibold text-red-700"><i class="fa-solid fa-circle-xmark"></i> {{.}}</span>{{end}}
+{{end}}
+
+{{define "arahbadge"}}
+{{if eq . "MASUK"}}<span class="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800" title="Aplikasi lain memanggil API bridge"><i class="fa-solid fa-arrow-right-to-bracket"></i> Masuk</span>
+{{else}}<span class="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-sky-100 px-2.5 py-0.5 text-[11px] font-semibold text-sky-800" title="Bridge mengirim webhook ke SIMRS"><i class="fa-solid fa-arrow-right-from-bracket"></i> Keluar</span>{{end}}
+{{end}}
+
+{{/* Kotak salin: teks monospace + tombol salin */}}
+{{define "salin"}}
+<div class="flex items-stretch overflow-hidden rounded-lg border border-gray-200 bg-gray-50">
+  <code class="min-w-0 flex-1 select-all overflow-x-auto whitespace-nowrap px-3 py-2 font-mono text-xs text-gray-800">{{.}}</code>
+  <button type="button" @click="salin({{jsonstr .}})" class="shrink-0 border-l border-gray-200 bg-white px-3 text-xs font-medium text-primary hover:bg-emerald-50" title="Salin" aria-label="Salin"><i class="fa-regular fa-copy"></i></button>
+</div>
+{{end}}
+
+{{/* dipakai halaman Pengguna & Pengaturan */}}
+{{define "aktifbadge"}}
+{{if .}}<span class="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-green-100 px-2.5 py-0.5 text-[11px] font-semibold text-green-800"><i class="fa-solid fa-circle text-[6px]"></i> Aktif</span>
+{{else}}<span class="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-gray-200 px-2.5 py-0.5 text-[11px] font-semibold text-gray-600"><i class="fa-solid fa-ban"></i> Nonaktif</span>{{end}}
+{{end}}

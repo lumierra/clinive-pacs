@@ -6,11 +6,11 @@
 <meta name="csrf-token" content="{{.CSRF}}">
 <title>{{block "title" .}}Bridge Radiologi{{end}}</title>
 <link rel="stylesheet" href="/static/fa/fa.css">
-<link rel="stylesheet" href="/static/app.css">
+<link rel="stylesheet" href="{{aset "app.css"}}">
 <style>{{.TemaCSS}}</style>
-<script src="/static/ui.js" defer></script>
-<script src="/static/htmx.min.js" defer></script>
-<script src="/static/alpine.min.js" defer></script>
+<script src="{{aset "ui.js"}}" defer></script>
+<script src="{{aset "htmx.min.js"}}" defer></script>
+<script src="{{aset "alpine.min.js"}}" defer></script>
 </head>
 <body class="min-h-full bg-gray-50 font-sans text-gray-800 antialiased" hx-headers='{"X-CSRF-Token":"{{.CSRF}}"}' x-data="{menuHp:false}">
 
@@ -32,7 +32,7 @@
             {{range .Menu}}
             <a href="{{.URL}}" title="{{.Label}}"
               class="flex items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-2 text-sm font-medium transition-colors xl:px-2.5 2xl:px-3 {{if eq .Key $.Aktif}}bg-secondary text-white hover:bg-primary{{else}}text-primary hover:bg-gray-50 hover:text-secondary{{end}}">
-              <i class="fa-solid {{.Ikon}}"></i><span class="hidden xl:inline">{{.Label}}</span>
+              <i class="fa-solid {{.Ikon}}"></i><span class="hidden {{if gt (len $.Menu) 7}}min-[1440px]:inline{{else}}xl:inline{{end}}">{{.Label}}</span>
             </a>
             {{end}}
           </nav>
@@ -355,7 +355,7 @@
   <div class="flex items-center justify-between gap-2 px-2.5 py-2 sm:px-4 sm:py-3">
     <div class="min-w-0">
       <p class="mb-0.5 text-[10px] font-medium leading-tight text-white/90 sm:mb-1 sm:text-xs md:text-sm">{{.judul}}</p>
-      <p class="text-base font-bold leading-5 sm:text-xl sm:leading-7 lg:text-2xl lg:leading-8 {{if .akhir}}text-white{{else}}text-secondary{{end}}">{{.nilai}}{{with .sub}} <span class="text-xs font-medium text-white/80">{{.}}</span>{{end}}</p>
+      <p class="{{if .kecil}}break-all font-mono text-sm font-bold leading-5 sm:text-base sm:leading-7 lg:text-lg lg:leading-8{{else}}text-base font-bold leading-5 sm:text-xl sm:leading-7 lg:text-2xl lg:leading-8{{end}} {{if .akhir}}text-white{{else}}text-secondary{{end}}">{{.nilai}}{{with .sub}} <span class="text-xs font-medium text-white/80">{{.}}</span>{{end}}</p>
     </div>
     <div class="hidden h-10 w-10 flex-shrink-0 items-center justify-center rounded-full sm:flex lg:h-12 lg:w-12 {{if .akhir}}bg-white/20{{else}}bg-emerald-600/20{{end}}">
       <i class="fa-solid {{.ikon}} text-lg transition-transform duration-300 group-hover:rotate-12 lg:text-xl {{if .akhir}}text-white{{else}}text-secondary{{end}}"></i>

@@ -4,9 +4,9 @@ package web
 import (
 	"crypto/hmac"
 	"crypto/sha256"
-	"crypto/subtle"
 	"embed"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"html/template"
@@ -139,6 +139,26 @@ func (s *Server) loadTemplates() error {
 			return *p
 		},
 		"menitSejak": func(t time.Time) float64 { return time.Since(t).Minutes() },
+		"aset":       asetVersi,
+		"ptrWaktu":   func(t time.Time) *time.Time { return &t },
+		"deref0": func(t *time.Time) time.Time {
+			if t == nil {
+				return time.Time{}
+			}
+			return *t
+		},
+		"baruSaja": func(t *time.Time) bool { return t != nil && time.Since(*t) < 24*time.Hour },
+		"warnaKontak": func(w string) string {
+			switch w {
+			case "merah":
+				return "bg-red-100 text-red-700"
+			case "biru":
+				return "bg-sky-100 text-sky-700"
+			case "abu":
+				return "bg-gray-100 text-gray-500"
+			}
+			return "bg-emerald-100 text-emerald-700"
+		},
 		"sejak": func(t time.Time) string {
 			m := time.Since(t).Minutes()
 			return lamaMenit(&m)
@@ -248,12 +268,50 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /forward/{id}/ulang", s.ui(s.forwardUlang))
 	mux.Handle("POST /tampilan", s.ui(s.simpanTampilan))
 	mux.Handle("POST /akun/password", s.ui(s.gantiPassword))
+	mux.Handle("GET /perangkat", s.ui(s.perangkatPage))
+	mux.Handle("POST /perangkat", s.admin(s.perangkatTambah))
+	mux.Handle("POST /perangkat/{id}/ubah", s.admin(s.perangkatUbah))
+	mux.Handle("POST /perangkat/{id}/hapus", s.admin(s.perangkatHapus))
+	mux.Handle("POST /perangkat/echo", s.peran(s.dicomEcho, "ADMIN", "RADIOGRAFER"))
 	mux.Handle("GET /pengguna", s.admin(s.penggunaPage))
 	mux.Handle("POST /pengguna", s.admin(s.penggunaTambah))
 	mux.Handle("POST /pengguna/{u}/ubah", s.admin(s.penggunaUbah))
 	mux.Handle("POST /pengguna/{u}/password", s.admin(s.penggunaPassword))
 	mux.Handle("POST /pengguna/{u}/status", s.admin(s.penggunaStatus))
 	mux.Handle("POST /pengguna/{u}/hapus", s.admin(s.penggunaHapus))
+	mux.Handle("GET /pengaturan", s.admin(func(w http.ResponseWriter, r *http.Request, _ *session) {
+		http.Redirect(w, r, "/pengaturan/api", http.StatusSeeOther)
+	}))
+	mux.Handle("GET /pengaturan/api", s.admin(s.pengaturanAPI))
+	mux.Handle("POST /pengaturan/klien", s.admin(s.klienTambah))
+	mux.Handle("POST /pengaturan/klien/{id}/ubah", s.admin(s.klienUbah))
+	mux.Handle("POST /pengaturan/klien/{id}/token", s.admin(s.klienToken))
+	mux.Handle("POST /pengaturan/klien/{id}/status", s.admin(s.klienStatus))
+	mux.Handle("POST /pengaturan/klien/{id}/hapus", s.admin(s.klienHapus))
+	mux.Handle("POST /pengaturan/webhook", s.admin(s.webhookSimpan))
+	mux.Handle("POST /pengaturan/webhook/secret", s.admin(s.webhookSecretBaru))
+	mux.Handle("POST /pengaturan/webhook/secret/lihat", s.admin(s.webhookSecretLihat))
+	mux.Handle("POST /pengaturan/webhook/tes", s.admin(s.webhookTes))
+	mux.Handle("GET /pengaturan/log", s.admin(s.pengaturanLog))
+	mux.Handle("GET /pengaturan/log/{id}", s.admin(s.pengaturanLogDetail))
+	mux.Handle("GET /pengaturan/katalog", s.admin(s.pengaturanKatalog))
+	mux.Handle("GET /pengaturan/worklist", s.admin(s.pengaturanWorklist))
+	mux.Handle("GET /pengaturan/pencocokan", s.admin(s.pengaturanCocok))
+	mux.Handle("POST /pengaturan/pencocokan", s.admin(s.cocokSimpan))
+	mux.Handle("POST /pengaturan/pencocokan/bawaan", s.admin(s.cocokBawaan))
+	mux.Handle("POST /pengaturan/pencocokan/simulasi", s.admin(s.cocokSimulasi))
+	mux.Handle("GET /pengaturan/dicom", s.admin(s.pengaturanDICOM))
+	mux.Handle("POST /pengaturan/dicom/alias", s.admin(s.aliasTambah))
+	mux.Handle("POST /pengaturan/dicom/alias/hapus", s.admin(s.aliasHapus))
+	mux.Handle("POST /pengaturan/dicom/echo", s.admin(s.dicomEcho))
+	mux.Handle("POST /pengaturan/worklist", s.admin(s.worklistSimpan))
+	mux.Handle("POST /pengaturan/worklist/pratinjau", s.admin(s.worklistPratinjau))
+	mux.Handle("POST /pengaturan/worklist/bawaan", s.admin(s.worklistBawaan))
+	mux.Handle("GET /pengaturan/katalog/ekspor", s.admin(s.katalogEkspor))
+	mux.Handle("POST /pengaturan/katalog", s.admin(s.katalogTambah))
+	mux.Handle("POST /pengaturan/katalog/{kode}/ubah", s.admin(s.katalogUbah))
+	mux.Handle("POST /pengaturan/katalog/{kode}/status", s.admin(s.katalogStatus))
+	mux.Handle("POST /pengaturan/katalog/{kode}/hapus", s.admin(s.katalogHapus))
 	mux.Handle("GET /orders/{acc}/media.zip", s.ui(s.mediaZip))
 	mux.Handle("GET /orders/{acc}/media.iso", s.ui(s.mediaISO))
 
@@ -285,20 +343,6 @@ func (s *Server) recoverer(h http.Handler) http.Handler {
 			}
 		}()
 		h.ServeHTTP(w, r)
-	})
-}
-
-// ---------- API auth ----------
-
-func (s *Server) api(h http.HandlerFunc) http.Handler {
-	want := []byte("Bearer " + s.Core.Cfg.APIToken)
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		got := []byte(r.Header.Get("Authorization"))
-		if subtle.ConstantTimeCompare(got, want) != 1 {
-			writeJSON(w, http.StatusUnauthorized, map[string]any{"error": "token API tidak valid"})
-			return
-		}
-		h(w, r)
 	})
 }
 
@@ -487,16 +531,46 @@ var menuUtama = []menuItem{
 	{"order", "Order", "fa-clipboard-list", "/order", "Order foto dari SIMRS & status alat"},
 	{"baca", "Baca", "fa-user-doctor", "/baca", "Antrian ekspertise dokter radiologi"},
 	{"nyasar", "Gambar Nyasar", "fa-compass", "/nyasar", "Gambar yang belum cocok dengan order"},
+	{"perangkat", "Perangkat", "fa-x-ray", "/perangkat", "Alat radiologi yang terhubung & riwayat sambungan"},
 	{"log", "Log & Kirim", "fa-clock-rotate-left", "/log", "Kiriman ke SIMRS, SATUSEHAT & audit"},
 	{"laporan", "Laporan", "fa-file-excel", "/laporan", "Tarik data ke Excel"},
 }
 
-var menuAdmin = menuItem{"pengguna", "Pengguna", "fa-users-gear", "/pengguna", "Kelola akun & hak akses"}
+var menuAdmin = []menuItem{
+	{"pengguna", "Pengguna", "fa-users-gear", "/pengguna", "Kelola akun & hak akses"},
+	{"pengaturan", "Pengaturan", "fa-sliders", "/pengaturan/api", "API, log, katalog, worklist, pencocokan, DICOM"},
+}
 
-// menuUntuk: menu Pengguna hanya tampil untuk ADMIN.
+// menuUntuk: menu Pengguna & Pengaturan hanya tampil untuk ADMIN.
 func menuUntuk(role string) []menuItem {
 	if role != "ADMIN" {
 		return menuUtama
 	}
-	return append(append([]menuItem{}, menuUtama...), menuAdmin)
+	return append(append([]menuItem{}, menuUtama...), menuAdmin...)
+}
+
+// asetVersi: alamat file statis + sidik isi (?v=...), supaya browser langsung
+// memakai ui.js/app.css terbaru setelah aplikasi diperbarui (tidak menunggu
+// cache 1 jam habis).
+var (
+	versiMu   sync.Mutex
+	versiAset = map[string]string{}
+)
+
+func asetVersi(nama string) string {
+	versiMu.Lock()
+	defer versiMu.Unlock()
+	v, ok := versiAset[nama]
+	if !ok {
+		b, err := staticFS.ReadFile("static/" + nama)
+		if err == nil {
+			h := sha256.Sum256(b)
+			v = hex.EncodeToString(h[:4])
+		}
+		versiAset[nama] = v
+	}
+	if v == "" {
+		return "/static/" + nama
+	}
+	return "/static/" + nama + "?v=" + v
 }

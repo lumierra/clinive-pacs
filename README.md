@@ -14,7 +14,7 @@ SIMRS ◀──webhook study.ready── Bridge ◀──gambar (C-STORE)── 
 |---|---|
 | Terima order dari SIMRS | REST + token. Idempoten lewat `simrs_order_id`, jadi aman dikirim ulang |
 | Worklist ke alat | Pasien muncul di konsol alat dan radiografer tidak mengetik ulang |
-| Terima gambar | Dicocokkan lewat Study UID, lalu Accession, lalu dicek No RM |
+| Terima gambar | Dicocokkan lewat Study UID, lalu Accession, lalu No RM (bila nomor di gambar bukan buatan bridge) |
 | Gambar nyasar | Yang tidak cocok tidak hilang. Dicocokkan manual di dashboard, dan tag DICOM ikut dibetulkan |
 | Kabar ke SIMRS | Webhook `study.ready` bertanda tangan HMAC, dikirim ulang otomatis (±12 jam) |
 | Export | JPG preview, ZIP DICOM asli, link bertanda tangan (berlaku 7 hari) |
@@ -63,7 +63,7 @@ alat biasa (`pg_dump`, pgAdmin, DBeaver). Container bridge memakai **jaringan ho
 ```bash
 cp .env.example .env              # isi DB_PASSWORD, BRIDGE_API_TOKEN, BRIDGE_SECRET (openssl rand -hex 32)
 bash scripts/siapkan-db-lokal.sh  # sekali: buat user + database di PostgreSQL lokal (minta sudo)
-nano pemeriksaan.json             # katalog pemeriksaan sesuai RS
+nano pemeriksaan.json             # isi awal katalog (setelah itu diatur di Pengaturan › Katalog Pemeriksaan)
 docker compose up -d --build      # tabel dibuat otomatis (migrasi)
 docker compose exec -it bridge bridge user admin "Admin Radiologi" --role ADMIN   # admin pertama
 ```
@@ -122,7 +122,7 @@ Komponen bersama ada di `templates/_layout.html` (`pagehead`, `kartu`, `pilih_bu
 
 Tes koneksi dari alat dengan tombol **Verify / C-ECHO**, hasilnya harus OK.
 
-> ⚠️ **Penting:** kalau alat mencari worklist berdasarkan AE Title-nya sendiri, isi `station_ae` di `pemeriksaan.json` dengan AE Title alat itu. Kalau dikosongkan, order hanya muncul di alat yang mencari berdasarkan modalitas/tanggal (perilaku ini sudah dites).
+> ⚠️ **Penting:** kalau alat mencari worklist berdasarkan AE Title-nya sendiri, isi **AE Title alat tujuan** di **Pengaturan › Katalog Pemeriksaan** dengan AE Title alat itu. Kalau dikosongkan, order hanya muncul di alat yang mencari berdasarkan modalitas/tanggal (perilaku ini sudah dites).
 
 ### Alat RS: Fujifilm FDR Go PLUS (rontgen mobile DR)
 
@@ -132,7 +132,7 @@ didapat**. Hal-hal berikut perlu dipastikan bersama teknisi vendor saat instalas
 
 | Perlu dipastikan | Kenapa |
 |---|---|
-| AE Title & IP konsol | Kalau konsol mencari worklist dengan AE Title-nya sendiri, isi `station_ae` di `pemeriksaan.json` |
+| AE Title & IP konsol | Kalau konsol mencari worklist dengan AE Title-nya sendiri, isi AE Title alat tujuan di Pengaturan › Katalog Pemeriksaan |
 | Modalitas di query worklist (`DX` atau `CR`) | Katalog sekarang `DX`. Kalau konsol mencari `CR`, order tidak muncul. Samakan `modalitas` di katalog |
 | MPPS aktif? | Kalau tidak aktif, status "difoto" baru tercatat saat gambar masuk, dan waktu tunggu dihitung dari gambar diterima |
 | Transfer syntax | Minta konsol menawarkan *uncompressed* (Explicit/Implicit VR Little Endian) supaya preview & CD selalu jalan |
@@ -142,7 +142,11 @@ didapat**. Hal-hal berikut perlu dipastikan bersama teknisi vendor saat instalas
 
 ## API untuk tim SIMRS
 
-Semua request memakai header `Authorization: Bearer <BRIDGE_API_TOKEN>`.
+Semua request memakai header `Authorization: Bearer <token>`.
+
+- **Token per aplikasi** dibuat admin di menu **Pengaturan › Penyedia API** (`brg_…`). Token hanya tampil sekali; bridge menyimpan hash-nya saja. Token bisa dinonaktifkan, diganti, atau dihapus tanpa mengganggu aplikasi lain.
+- `BRIDGE_API_TOKEN` dari `.env` tetap berlaku sebagai token bawaan.
+- Setiap request masuk dan setiap kiriman webhook keluar dicatat di **Pengaturan › Log API** (waktu, klien, alamat, status, durasi, isi request/respons s.d. 16 KB), disimpan 90 hari. Header `Authorization` tidak ikut dicatat. Token salah dibalas `401` dan tetap tercatat sebagai "(token tidak sah)".
 
 | Method | Path | Fungsi |
 |---|---|---|
@@ -163,9 +167,11 @@ Semua request memakai header `Authorization: Bearer <BRIDGE_API_TOKEN>`.
   "accession": "SR0000123" }   // opsional; kalau kosong dibuat otomatis RAD+YYMMDD+NNNN
 ```
 
-**Webhook** `study.ready` dikirim ke `BRIDGE_WEBHOOK_URL` dengan header berikut:
-- `X-Bridge-Signature: sha256=HMAC_SHA256(BRIDGE_SECRET, X-Bridge-Timestamp + "." + body)`
+**Webhook** dikirim ke alamat webhook yang diisi di **Pengaturan › Penyedia API** (kalau belum diisi di layar, dipakai `BRIDGE_WEBHOOK_URL`). Headernya:
+- `X-Bridge-Signature: sha256=HMAC_SHA256(secret, X-Bridge-Timestamp + "." + body)`. `secret` = secret khusus webhook yang dibuat di layar Pengaturan, atau `BRIDGE_SECRET` bila belum dibuat.
 - `X-Bridge-Event`, `X-Bridge-Delivery`
+
+Webhook **`ping`** dikirim hanya saat admin menekan **Kirim tes**; isinya `event`, `pesan`, `waktu`, `oleh`. Cukup dibalas 2xx.
 
 Webhook **`order.status`** berisi `accession`, `simrs_order_id`, `status` (`DIFOTO` / `MENUNGGU`), dan `waktu`.
 
@@ -204,7 +210,7 @@ cd web && npm install && npm run build   # setelah mengubah class Tailwind di te
 |---|---|---|
 | `db/db-<tanggal>.dump` | `pg_dump -Fc`, diuji dengan `pg_restore --list` sebelum dipakai | `BACKUP_SIMPAN_HARI` hari (bawaan 30) |
 | `gambar/studies/` | `rsync` bertahap: hanya file baru, file yang dihapus di aplikasi tetap tersimpan | selamanya |
-| `config/` | `.env` (mode 600) + `pemeriksaan.json` | versi terakhir |
+| `config/` | `.env` (mode 600) + `pemeriksaan.json` (isi awal; katalog yang berlaku ikut di backup database) | versi terakhir |
 
 - Jadwal harian (cron 01:30): `bash scripts/pasang-backup-otomatis.sh`. Untuk mengganti jam: `... "0 23"`. Untuk melepas jadwal: `... hapus`.
 - Log ada di `BACKUP_DIR/backup.log`. Semua file backup hanya bisa dibaca pemilik.
@@ -228,7 +234,11 @@ docker compose start bridge
 - Gambar ada di folder host `DATA_DIR` (`studies/YYYY/MM/<StudyUID>/`), dan catatan ada di PostgreSQL lokal (`DB_NAME`).
   **Backup harian keduanya** ke tempat lain:
   `pg_dump -h 127.0.0.1 -U bridge_radiologi -Fc bridge_radiologi > db-$(date +%F).dump`.
-- Katalog `pemeriksaan.json` boleh berisi `template_temuan` dan `template_kesan` untuk tombol "Template normal".
+- **Format worklist** diatur di **Pengaturan › Format Worklist**: pola accession otomatis (awalan, tanggal YYMMDD/YYYYMMDD, 3–6 digit, maks. 16 karakter), nama pasien huruf besar atau sesuai SIMRS, No RM apa adanya atau tanpa tanda strip, kirim/tidak dokter pengirim, deskripsi nama atau kode+nama, pengalihan kode modalitas (mis. DX dikirim sebagai CR), dan character set. Ada pratinjau isi worklist yang diterima alat. Saat disimpan, worklist semua order `MENUNGGU` langsung ditulis ulang; accession order lama tidak berubah. Bawaannya sama dengan perilaku sebelumnya.
+- **Identitas DICOM** ada di **Pengaturan › Identitas DICOM**: AE Title, IP komputer, status tiap layanan (Storage/Worklist/MPPS), blok siap-salin untuk teknisi alat, **AE Title cadangan** (bridge juga menjawab worklist dengan AE lain, mis. AE server lama saat pindah sistem; disimpan sebagai symlink di folder worklist), **tes C-ECHO** dari bridge ke alat/server lain, dan daftar alat yang pernah mengirim gambar atau MPPS. AE Title utama dan port tetap diatur di `.env`.
+- **Perangkat** (menu Perangkat): daftar alat yang terhubung ke bridge. Alat baru **tercatat otomatis** saat pertama kali mengirim gambar, mengambil worklist, atau melapor MPPS (kunci: AE Title pengirim); admin melengkapi nama, modalitas, lokasi, IP, dan port. Setiap sambungan dicatat di **riwayat sambungan** (90 hari), termasuk yang **ditolak** (mis. alat meminta worklist ke AE yang tidak dikenal) beserta saran perbaikannya. Ada tes C-ECHO dari bridge ke alat (admin & radiografer). Dasarnya: storescp/wlmscpfs dijalankan dengan log rinci (`-d`) yang dibaca bridge; yang ditulis ke log hanya peringatan/galat. Healthcheck Docker memakai AE `HEALTHCHECK` dan tidak dicatat.
+- **Pencocokan gambar lewat No RM** (Pengaturan › Pencocokan Gambar): bila Study UID dan Accession di gambar tidak dikenal (mis. alat mengambil daftar pasien dari sistem lain), bridge mencari order aktif (`MENUNGGU`/`DIFOTO`) dengan **No RM sama** (tanda baca diabaikan; nol di depan bisa diabaikan), **modalitas serasi** (DX/CR/DR satu kelompok), dan jadwal dalam **±N jam** dari waktu foto (6–72, bawaan 24). Gambar hanya dicocokkan bila **tepat satu** order memenuhi; selain itu masuk Gambar Nyasar dengan alasan yang jelas. Saat cocok, tag accession/No RM/nama di file disamakan dengan order. Bila order dibuat **setelah** pasien difoto, gambar nyasar yang sesuai dicocokkan otomatis saat order masuk. Tercatat di audit sebagai `COCOK_OTOMATIS_RM`. Ada alat **Coba aturan** untuk simulasi tanpa mengubah data.
+- **Katalog pemeriksaan** disimpan di database dan diatur admin di **Pengaturan › Katalog Pemeriksaan** (tambah, ubah, nonaktifkan, hapus bila belum pernah dipakai, ekspor JSON). `pemeriksaan.json` hanya dipakai sekali sebagai isi awal saat tabel katalog masih kosong. Setiap pemeriksaan boleh punya template temuan/kesan untuk tombol "Template normal". Kode yang dinonaktifkan ditolak saat order (`422`).
 - Port 11112/11113/11114/8081 hanya untuk LAN RS. Jangan dibuka ke internet.
 - Kalau halaman verifikasi `/v/{kode}` perlu dibuka pasien dari luar RS, buka **hanya path `/v/`** lewat reverse proxy, jangan seluruh port 8080.
 - Alat diminta mengirim format tidak terkompresi (default `storescp`) supaya preview selalu bisa dibuat.

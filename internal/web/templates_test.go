@@ -5,12 +5,14 @@ import (
 	"io"
 	"log/slog"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"bridge-radiologi/internal/config"
 	"bridge-radiologi/internal/core"
+	"bridge-radiologi/internal/dcmtk"
 	"bridge-radiologi/internal/store"
 	"bridge-radiologi/internal/xlsx"
 )
@@ -100,6 +102,62 @@ func TestRenderSemuaHalaman(t *testing.T) {
 				{User: store.User{Username: "rafi", Nama: "Ébert O'Neil", Role: "RADIOGRAFER"}},
 			})},
 		{"pengguna", "", "Kelola akun", with("Menu", menuUntuk("ADMIN"), "Roles", daftarRole, "Jml", map[string]int{}, "Users", []store.UserRow{})},
+		{"pengaturan_api", "", "RME &lt;b&gt;", with("Aktif", "pengaturan", "Menu", menuUntuk("ADMIN"), "Tab", "api", "Tabs", tabsPengaturan, "TabsSegera", tabsSegera,
+			"Klien", []*store.APIKlien{{ID: 1, Nama: "RME <b>", TokenAwal: "brg_ab12cd", Aktif: true, CreatedAt: now, TerakhirAt: &now, JmlRequest: 3},
+				{ID: 2, Nama: "Uji O'Neil", TokenAwal: "brg_x", CreatedAt: now}},
+			"EnvToken", map[string]any{"Awal": "abcd", "Terakhir": &now, "Jumlah": 2}, "JmlKlienAktif", 2,
+			"Ringkas24", store.RingkasLog{Masuk: 5, Keluar: 2, Gagal: 1, RataMS: 40},
+			"BaseURL", "http://x/api/v1", "Endpoint", daftarEndpoint, "Event", daftarEvent,
+			"Webhook", map[string]any{"URL": "http://simrs/hook", "Sumber": "layar", "SecretKhusus": true, "Antre": 1, "Gagal": 1,
+				"Terakhir": &store.APILog{ID: 7, At: now, Arah: "KELUAR", Status: 500, Event: "ping"}})},
+		{"pengaturan_api", "", "Belum ada", with("Aktif", "pengaturan", "Tab", "api", "Tabs", tabsPengaturan, "TabsSegera", tabsSegera,
+			"Klien", []*store.APIKlien(nil), "JmlKlienAktif", 0, "Ringkas24", store.RingkasLog{},
+			"BaseURL", "http://x/api/v1", "Endpoint", daftarEndpoint, "Event", daftarEvent,
+			"Webhook", map[string]any{"URL": "", "Sumber": ".env", "SecretKhusus": false, "Antre": 0, "Gagal": 0})},
+		{"pengaturan_log", "", "RAD1", with("Aktif", "pengaturan", "Tab", "log", "Tabs", tabsPengaturan, "TabsSegera", tabsSegera,
+			"Rows", []*store.APILog{{ID: 1, At: now, Arah: "MASUK", Klien: "RME", Method: "POST", URL: "/api/v1/orders", Accession: "RAD1", Status: 201, DurasiMS: 12},
+				{ID: 2, At: now, Arah: "KELUAR", Klien: "Webhook SIMRS", Method: "POST", URL: "http://simrs", Event: "study.ready", Galat: "connection refused"}},
+			"Total", 2, "Ringkas", store.RingkasLog{Masuk: 1, Keluar: 1, Gagal: 1}, "KlienLog", []string{"RME"},
+			"F", map[string]string{"dari": "2026-12-17", "sampai": "2026-12-17"}, "Hal", 1, "JmlHal", 3, "Awal", 1, "Akhir", 2, "Pesan", "",
+			"QS", func(h int) string { return "hal=" + strconv.Itoa(h) })},
+		{"pengaturan_log", "", "Belum ada", with("Aktif", "pengaturan", "Tab", "log", "Tabs", tabsPengaturan, "TabsSegera", tabsSegera,
+			"Rows", []*store.APILog(nil), "Total", 0, "Ringkas", store.RingkasLog{}, "F", map[string]string{}, "Hal", 1, "JmlHal", 0,
+			"Pesan", "Format tanggal tidak dikenali", "QS", func(h int) string { return "" })},
+		{"pengaturan_katalog", "", "semua alat DX", with("Aktif", "pengaturan", "Tab", "katalog", "Tabs", tabsPengaturan, "TabsSegera", tabsSegera,
+			"Jml", map[string]int{"aktif": 1, "nonaktif": 1}, "Modalitas", daftarModalitasDICOM,
+			"Rows", []struct {
+				P     config.Pemeriksaan
+				Pakai store.Pemakaian
+			}{{P: config.Pemeriksaan{Kode: "THORAX_PA", Nama: "Thorax <b>x</b>", Modalitas: "DX", TemplateKesan: "normal"}, Pakai: store.Pemakaian{Jumlah: 3, Terakhir: &now}},
+				{P: config.Pemeriksaan{Kode: "CT_KEPALA", Nama: "CT Kepala", Modalitas: "CT", StationAE: "CT01", Nonaktif: true}}})},
+		{"pengaturan_katalog", "", "Katalog masih kosong", with("Aktif", "pengaturan", "Tab", "katalog", "Tabs", tabsPengaturan, "TabsSegera", tabsSegera,
+			"Jml", map[string]int{}, "Modalitas", daftarModalitasDICOM, "Rows", []struct {
+				P     config.Pemeriksaan
+				Pakai store.Pemakaian
+			}{})},
+		{"pengaturan_worklist", "", "Pratinjau yang diterima alat", with("Aktif", "pengaturan", "Tab", "worklist", "Tabs", tabsPengaturan, "TabsSegera", tabsSegera,
+			"F", core.FormatBawaan(), "FJSON", `{"acc_prefix":"RAD"}`, "BawaanJSON", `{}`, "ModJSON", `["DX"]`, "Menunggu", 2, "ModKatalog", []string{"DX", "CT"},
+			"Modalitas", daftarModalitasDICOM, "ContohAcc", "RAD2612170001", "JmlAlias", 0, "UbahDariBawaan", false)},
+		{"pengaturan_worklist", "", "Belum ada pemeriksaan aktif", with("Aktif", "pengaturan", "Tab", "worklist", "Tabs", tabsPengaturan, "TabsSegera", tabsSegera,
+			"F", core.FormatBawaan(), "FJSON", `{}`, "BawaanJSON", `{}`, "ModJSON", `[]`, "Modalitas", daftarModalitasDICOM, "ContohAcc", "X", "UbahDariBawaan", true)},
+		{"pengaturan_dicom", "", "Untuk teknisi alat", with("Aktif", "pengaturan", "Tab", "dicom", "Tabs", tabsPengaturan, "TabsSegera", tabsSegera,
+			"AE", "BRIDGE", "Jalan", 1, "MaksAlias", 10, "TeksTeknisi", "AE Title bridge : BRIDGE",
+			"Layanan", []layananDICOM{{Fungsi: "Kirim gambar (Storage)", Port: 11112, Status: &dcmtk.ProcStatus{Jalan: true, Restart: 2}},
+				{Fungsi: "Worklist (MWL)", Port: 11113, Status: &dcmtk.ProcStatus{ErrAkhir: "exit 1"}}, {Fungsi: "MPPS", Port: 11114}},
+			"IPs", []ipHost{{IP: "10.1.1.1", Kartu: "eth0", Utama: true}, {IP: "10.2.2.2", Kartu: "wlan0"}}, "IPUtama", "10.1.1.1",
+			"Alias", []string{"PACS_LAMA", "x'<y"}, "Terhubung", []store.AETerhubung{{AE: "ALAT-DX1", Jenis: "gambar", Jumlah: 2, Terakhir: now}, {AE: "CT1", Jenis: "mpps", Jumlah: 1, Terakhir: now}})},
+		{"pengaturan_dicom", "", "Belum ada alat", with("Aktif", "pengaturan", "Tab", "dicom", "Tabs", tabsPengaturan, "TabsSegera", tabsSegera,
+			"AE", "BRIDGE", "Jalan", 0, "Layanan", []layananDICOM{}, "Alias", []string{}, "Terhubung", []store.AETerhubung(nil), "IPs", []ipHost(nil), "DCMTKMati", true)},
+		{"perangkat", "", "Riwayat sambungan", with("Admin", true, "BolehEcho", true, "AE", "BRIDGE", "Modalitas", daftarModalitasDICOM,
+			"Jml", map[string]int{"total": 2, "baru": 1, "aktif": 1, "gambar": 3, "ditolak": 1},
+			"List", []store.Perangkat{{ID: 1, AE: "ALAT-DX1", Nama: "Rontgen <b>x</b>", Modalitas: "DX", Alamat: "10.0.0.5", PortEcho: 104, Otomatis: true,
+				TerakhirTerlihat: &now, TerakhirGambar: &now, GambarHariIni: 3, StudiTotal: 9, Ditolak24: 1}, {ID: 2, AE: "CT1"}},
+			"Kontak", []kontakView{{KontakAlat: store.KontakAlat{At: now, Layanan: "WORKLIST", Calling: "ALAT-DX1", Called: "PACSLAMA"}, Teks: "Ditolak", Warna: "merah", Ikon: "fa-list-ul", Saran: "ubah AE"}},
+			"Masalah", []kontakView{{KontakAlat: store.KontakAlat{At: now, Calling: "ALAT-DX1"}, Teks: "Ditolak"}})},
+		{"perangkat", "", "Belum ada alat yang terhubung", with("Admin", false, "BolehEcho", false, "AE", "BRIDGE", "Modalitas", daftarModalitasDICOM,
+			"Jml", map[string]int{}, "List", []store.Perangkat(nil), "Kontak", []kontakView(nil), "Masalah", []kontakView(nil))},
+		{"pengaturan_cocok", "", "Coba aturan", with("Aktif", "pengaturan", "Tab", "cocok", "Tabs", tabsPengaturan, "TabsSegera", tabsSegera,
+			"P", core.PencocokanBawaan(), "PJSON", `{}`, "BawaanJSON", `{}`, "Nyasar", 2, "Otomatis", 1, "Manual", 0, "Modalitas", daftarModalitasDICOM)},
 		{"log", "", "Log audit", with("Audit", []*store.AuditEntry{{At: now, Aksi: "LOGIN"}}, "Outbox", []*store.OutboxItem{{ID: 1, NextAt: now}})},
 	}
 	for _, c := range cases {

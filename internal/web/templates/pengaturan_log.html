@@ -1,0 +1,142 @@
+{{template "top" .}}
+<div x-data="halLogAPI" @keydown.escape.window="modal=false">
+  {{template "peng_head" .}}
+
+  <div class="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-4">
+    {{template "kartu" (dict "judul" "Masuk (SIMRS → bridge)" "nilai" .Ringkas.Masuk "ikon" "fa-arrow-right-to-bracket")}}
+    {{template "kartu" (dict "judul" "Keluar (bridge → SIMRS)" "nilai" .Ringkas.Keluar "ikon" "fa-arrow-right-from-bracket")}}
+    {{template "kartu" (dict "judul" "Rata-rata waktu" "nilai" .Ringkas.RataMS "sub" "ms" "ikon" "fa-stopwatch")}}
+    {{template "kartu" (dict "judul" "Gagal" "nilai" .Ringkas.Gagal "ikon" "fa-triangle-exclamation" "akhir" true)}}
+  </div>
+
+  <div class="mt-4 rounded-lg border border-gray-200 bg-white py-4 shadow-sm">
+    <form method="get" action="/pengaturan/log" class="border-b border-gray-200 px-3 pb-3 sm:px-4 sm:pb-4 md:px-6" aria-label="Filter log">
+      <div class="flex flex-col gap-3 xl:flex-row xl:items-end xl:justify-between">
+        <h3 class="text-base font-medium text-gray-900">Log keluar-masuk data API <span class="block text-xs font-normal text-gray-500">Disimpan 90 hari. Klik baris untuk melihat isi data yang dikirim dan diterima.</span></h3>
+        <div class="flex flex-wrap items-end gap-2">
+          <label class="min-w-0 flex-1 sm:flex-none"><span class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-gray-600">Dari</span>
+            <input type="date" name="dari" value="{{.F.dari}}" class="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-xs font-medium text-gray-800 focus:border-emerald-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 sm:w-36"></label>
+          <label class="min-w-0 flex-1 sm:flex-none"><span class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-gray-600">Sampai</span>
+            <input type="date" name="sampai" value="{{.F.sampai}}" class="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-xs font-medium text-gray-800 focus:border-emerald-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 sm:w-36"></label>
+        </div>
+      </div>
+      <div class="mt-3 flex flex-wrap items-center gap-2">
+        {{template "pilih_buka" (dict "w" "min-w-0 grow basis-[40%] sm:w-36 sm:flex-none sm:basis-auto")}}
+        <select x-ref="sel" name="arah" class="hidden" aria-label="Arah">
+          <option value="" {{if eq .F.arah ""}}selected{{end}}>Semua arah</option>
+          <option value="MASUK" {{if eq .F.arah "MASUK"}}selected{{end}}>Masuk</option>
+          <option value="KELUAR" {{if eq .F.arah "KELUAR"}}selected{{end}}>Keluar</option>
+        </select>
+        {{template "pilih_tutup" "filter"}}
+        {{template "pilih_buka" (dict "w" "min-w-0 grow basis-[40%] sm:w-36 sm:flex-none sm:basis-auto")}}
+        <select x-ref="sel" name="hasil" class="hidden" aria-label="Hasil">
+          <option value="" {{if eq .F.hasil ""}}selected{{end}}>Semua hasil</option>
+          <option value="ok" {{if eq .F.hasil "ok"}}selected{{end}}>Berhasil</option>
+          <option value="gagal" {{if eq .F.hasil "gagal"}}selected{{end}}>Gagal</option>
+        </select>
+        {{template "pilih_tutup" "filter"}}
+        {{template "pilih_buka" (dict "w" "min-w-0 basis-full sm:w-48 sm:flex-none sm:basis-auto")}}
+        <select x-ref="sel" name="klien" class="hidden" aria-label="Klien">
+          <option value="" {{if eq $.F.klien ""}}selected{{end}}>Semua klien/tujuan</option>
+          {{range .KlienLog}}<option value="{{.}}" {{if eq $.F.klien .}}selected{{end}}>{{.}}</option>{{end}}
+        </select>
+        {{template "pilih_tutup" "filter"}}
+        <div class="relative min-w-0 basis-full sm:w-64 sm:flex-none sm:basis-auto">
+          <input type="search" name="q" value="{{.F.q}}" placeholder="Cari accession, alamat, event..." autocomplete="off" aria-label="Cari"
+            class="w-full rounded-xl border border-gray-200 bg-gray-50 py-2.5 pl-9 pr-3 text-xs font-medium text-gray-800 focus:border-emerald-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30">
+          <i class="fa-solid fa-magnifying-glass pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-emerald-600"></i>
+        </div>
+        <button type="submit" class="inline-flex grow items-center justify-center rounded-xl sm:grow-0 bg-primary px-4 py-2.5 text-xs font-semibold text-white hover:bg-primary-light"><i class="fa-solid fa-filter mr-1.5"></i>Terapkan</button>
+        <a href="/pengaturan/log" class="inline-flex items-center rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-xs font-semibold text-gray-500 hover:text-primary"><i class="fa-solid fa-rotate-left mr-1.5"></i>Reset</a>
+      </div>
+      {{if .Pesan}}<p class="mt-2 text-xs text-amber-700"><i class="fa-solid fa-circle-info mr-1"></i>{{.Pesan}}</p>{{end}}
+    </form>
+
+    <div class="hidden overflow-x-auto md:block">
+    <table class="min-w-full divide-y divide-gray-200">
+      <thead class="bg-gray-50"><tr class="text-left text-xs font-medium uppercase tracking-wider text-gray-500">
+        <th class="px-4 py-2 lg:px-6 lg:py-3">Waktu</th><th class="px-4 py-2 lg:px-6 lg:py-3">Arah</th><th class="px-4 py-2 lg:px-6 lg:py-3">Klien / tujuan</th>
+        <th class="px-4 py-2 lg:px-6 lg:py-3">Request</th><th class="px-4 py-2 lg:px-6 lg:py-3">Accession</th>
+        <th class="px-4 py-2 lg:px-6 lg:py-3">Hasil</th><th class="px-4 py-2 text-right lg:px-6 lg:py-3">Waktu proses</th></tr></thead>
+      <tbody class="divide-y divide-gray-200 bg-white text-xs">
+      {{range .Rows}}
+        <tr class="cursor-pointer hover:bg-emerald-50/40 {{if not .Sukses}}bg-red-50/40{{end}}" @click="buka({{.ID}})" tabindex="0" @keydown.enter="buka({{.ID}})" aria-label="Lihat detail log {{.ID}}">
+          <td class="whitespace-nowrap px-4 py-2.5 text-gray-600 lg:px-6">{{tgl .At}}</td>
+          <td class="px-4 py-2.5 lg:px-6">{{template "arahbadge" .Arah}}</td>
+          <td class="max-w-[12rem] truncate px-4 py-2.5 font-medium text-gray-800 lg:px-6" title="{{.Klien}}">{{.Klien}}{{if .IP}}<span class="block font-mono text-[11px] font-normal text-gray-400">{{.IP}}</span>{{end}}</td>
+          <td class="max-w-md px-4 py-2.5 lg:px-6"><span class="mr-1 rounded bg-gray-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-gray-700">{{.Method}}</span>{{if .Event}}<span class="font-mono text-gray-800">{{.Event}}</span>{{else}}<span class="break-all font-mono text-gray-800">{{.URL}}</span>{{end}}
+            {{if .Galat}}<span class="mt-0.5 block truncate text-[11px] text-red-600" title="{{.Galat}}">{{.Galat}}</span>{{end}}</td>
+          <td class="whitespace-nowrap px-4 py-2.5 font-mono lg:px-6">{{if .Accession}}{{.Accession}}{{else}}<span class="text-gray-300">—</span>{{end}}</td>
+          <td class="px-4 py-2.5 lg:px-6">{{template "httpbadge" .Status}}</td>
+          <td class="whitespace-nowrap px-4 py-2.5 text-right text-gray-600 lg:px-6">{{.DurasiMS}} ms</td>
+        </tr>
+      {{else}}
+        <tr><td colspan="7" class="px-4 py-10 text-center text-gray-400"><i class="fa-solid fa-right-left text-3xl"></i><p class="mt-2 text-sm">Belum ada lalu lintas API untuk filter ini</p></td></tr>
+      {{end}}
+      </tbody>
+    </table>
+    </div>
+
+    <div class="divide-y divide-gray-100 md:hidden">
+      {{range .Rows}}
+      <button type="button" @click="buka({{.ID}})" class="block w-full px-3 py-3 text-left {{if not .Sukses}}bg-red-50/40{{end}}">
+        <div class="flex items-center justify-between gap-2">{{template "arahbadge" .Arah}}{{template "httpbadge" .Status}}</div>
+        <p class="mt-1.5 break-all font-mono text-xs text-gray-800"><span class="font-bold">{{.Method}}</span> {{if .Event}}{{.Event}}{{else}}{{.URL}}{{end}}</p>
+        <p class="mt-1 text-[11px] text-gray-500">{{tgl .At}} · {{.Klien}}{{if .Accession}} · <span class="font-mono">{{.Accession}}</span>{{end}} · {{.DurasiMS}} ms</p>
+        {{if .Galat}}<p class="mt-1 truncate text-[11px] text-red-600">{{.Galat}}</p>{{end}}
+      </button>
+      {{else}}
+      <div class="px-3 py-8 text-center text-gray-400"><i class="fa-solid fa-right-left text-2xl"></i><p class="mt-2 text-xs">Belum ada lalu lintas API</p></div>
+      {{end}}
+    </div>
+
+    <div class="flex flex-col items-center justify-between gap-2 border-t border-gray-200 bg-gray-50 px-3 py-3 text-xs text-gray-700 sm:flex-row sm:px-4 md:px-6">
+      <span>{{if .Total}}Menampilkan <span class="font-medium">{{.Awal}}–{{.Akhir}}</span> dari <span class="font-medium">{{.Total}}</span> catatan{{else}}0 catatan{{end}}</span>
+      {{if gt .JmlHal 1}}
+      <nav class="flex items-center gap-1" aria-label="Halaman">
+        {{if gt .Hal 1}}<a href="/pengaturan/log?{{call .QS (dec .Hal)}}" class="rounded-lg border border-gray-200 bg-white px-3 py-1.5 font-medium hover:text-primary"><i class="fa-solid fa-chevron-left mr-1"></i>Sebelumnya</a>{{end}}
+        <span class="px-2 text-gray-500">{{.Hal}} / {{.JmlHal}}</span>
+        {{if lt .Hal .JmlHal}}<a href="/pengaturan/log?{{call .QS (tambah .Hal 1)}}" class="rounded-lg border border-gray-200 bg-white px-3 py-1.5 font-medium hover:text-primary">Berikutnya<i class="fa-solid fa-chevron-right ml-1"></i></a>{{end}}
+      </nav>
+      {{end}}
+    </div>
+  </div>
+
+  <!-- modal detail -->
+  <div x-show="modal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-gray-600/50 p-2 sm:p-6" role="dialog" aria-modal="true" aria-labelledby="judulDetail">
+    <div @click.outside="modal=false" class="flex max-h-[calc(100dvh-1rem)] w-full max-w-4xl flex-col rounded-lg border-t-4 bg-white shadow-2xl sm:max-h-[calc(100dvh-3rem)]" :class="d.sukses ? 'border-emerald-500' : 'border-red-500'">
+      <div class="flex shrink-0 items-center justify-between rounded-t-lg bg-gradient-to-r from-teal-50 to-blue-50 px-3 py-2">
+        <div class="flex min-w-0 items-center gap-3">
+          <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full" :class="d.arah==='MASUK' ? 'bg-emerald-100 text-emerald-700' : 'bg-sky-100 text-sky-700'"><i class="fa-solid text-lg" :class="d.arah==='MASUK' ? 'fa-arrow-right-to-bracket' : 'fa-arrow-right-from-bracket'"></i></span>
+          <div class="min-w-0"><h3 id="judulDetail" class="truncate text-sm font-bold text-gray-800"><span x-text="d.method"></span> <span class="font-mono" x-text="d.event || d.url"></span></h3>
+            <p class="text-[11px] text-gray-500" x-text="(d.arah==='MASUK' ? 'Masuk dari ' : 'Keluar ke ') + (d.klien || '') + ' · ' + (d.waktu || '')"></p></div>
+        </div>
+        <button type="button" @click="modal=false" class="p-2 text-gray-400 hover:text-teal-500" aria-label="Tutup"><i class="fa-solid fa-circle-xmark text-xl"></i></button>
+      </div>
+      <div class="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
+        <p x-show="memuat" class="py-8 text-center text-xs text-gray-400"><i class="fa-solid fa-spinner fa-spin mr-1"></i>Memuat…</p>
+        <div x-show="!memuat">
+          <dl class="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
+            <div class="rounded-lg bg-gray-50 px-3 py-2"><dt class="text-[10px] font-semibold uppercase tracking-wider text-gray-500">Hasil</dt>
+              <dd class="mt-0.5 font-semibold" :class="d.sukses ? 'text-green-700' : 'text-red-600'" x-text="d.status ? 'HTTP ' + d.status : 'Tidak tersambung'"></dd></div>
+            <div class="rounded-lg bg-gray-50 px-3 py-2"><dt class="text-[10px] font-semibold uppercase tracking-wider text-gray-500">Waktu proses</dt><dd class="mt-0.5 font-semibold text-gray-800" x-text="d.durasi_ms + ' ms'"></dd></div>
+            <div class="rounded-lg bg-gray-50 px-3 py-2"><dt class="text-[10px] font-semibold uppercase tracking-wider text-gray-500">Accession</dt><dd class="mt-0.5 font-mono font-semibold text-gray-800" x-text="d.accession || '—'"></dd></div>
+            <div class="rounded-lg bg-gray-50 px-3 py-2"><dt class="text-[10px] font-semibold uppercase tracking-wider text-gray-500" x-text="d.arah==='MASUK' ? 'IP pengirim' : 'Tujuan'"></dt><dd class="mt-0.5 break-all font-mono text-gray-800" x-text="d.arah==='MASUK' ? (d.ip || '—') : d.url"></dd></div>
+          </dl>
+          <p x-show="d.galat" class="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700"><i class="fa-solid fa-circle-exclamation mr-1"></i><span x-text="d.galat"></span></p>
+          <div class="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-2">
+            <template x-for="bagian in [{k:'req', j: d.arah==='MASUK' ? 'Data yang dikirim SIMRS' : 'Data yang dikirim bridge'}, {k:'resp', j: d.arah==='MASUK' ? 'Balasan bridge' : 'Balasan SIMRS'}]" :key="bagian.k">
+              <div class="min-w-0">
+                <div class="mb-1 flex items-center justify-between"><p class="text-[11px] font-semibold uppercase tracking-wider text-gray-700" x-text="bagian.j"></p>
+                  <button type="button" x-show="d[bagian.k]" @click="salin(d[bagian.k])" class="text-[11px] font-medium text-primary hover:text-secondary"><i class="fa-regular fa-copy mr-1"></i>Salin</button></div>
+                <pre class="max-h-80 overflow-auto rounded-lg bg-gray-900 p-3 font-mono text-[11px] leading-relaxed text-emerald-100" x-text="d[bagian.k] || '(kosong)'"></pre>
+              </div>
+            </template>
+          </div>
+          <p class="mt-3 text-[11px] text-gray-400"><i class="fa-solid fa-lock mr-1"></i>Isi log memuat data pasien; hanya admin yang bisa membukanya. Token tidak pernah disimpan di log.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{{template "bottom" .}}

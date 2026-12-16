@@ -66,24 +66,58 @@ func collectOrders(rows pgx.Rows, err error) ([]*Order, error) {
 
 var ErrAccessionDipakai = errors.New("accession sudah dipakai order lain")
 
-// nextAccession membuat nomor RAD+YYMMDD+NNNN, aman dipanggil bersamaan (row lock).
-func nextAccession(ctx context.Context, tx pgx.Tx, hari time.Time) (string, error) {
-	var n int
-	err := tx.QueryRow(ctx, `INSERT INTO accession_seq(tanggal, terakhir) VALUES ($1, 1)
-		ON CONFLICT (tanggal) DO UPDATE SET terakhir = accession_seq.terakhir + 1
-		RETURNING terakhir`, hari.Format("2006-01-02")).Scan(&n)
-	if err != nil {
-		return "", err
+// FormatAcc: aturan accession otomatis (diatur di Pengaturan › Format Worklist).
+type FormatAcc struct {
+	Prefix  string // mis. RAD
+	Tanggal string // YYMMDD | YYYYMMDD
+	Digit   int    // panjang nomor urut harian
+}
+
+// Contoh: accession dengan nomor urut n pada hari itu.
+func (f FormatAcc) Contoh(hari time.Time, n int) string {
+	if f.Digit == 0 {
+		f = FormatAcc{"RAD", "YYMMDD", 4}
 	}
-	if n > 9999 {
-		return "", errors.New("nomor accession hari ini habis (maks 9999)")
+	tgl := hari.Format("060102")
+	if f.Tanggal == "YYYYMMDD" {
+		tgl = hari.Format("20060102")
 	}
-	return fmt.Sprintf("RAD%s%04d", hari.Format("060102"), n), nil
+	return fmt.Sprintf("%s%s%0*d", f.Prefix, tgl, f.Digit, n)
+}
+
+// nextAccession membuat nomor PREFIX+TANGGAL+NNNN, aman dipanggil bersamaan (row lock).
+// Nomor yang kebetulan sudah dipakai (mis. setelah format diubah) dilewati.
+func nextAccession(ctx context.Context, tx pgx.Tx, hari time.Time, f FormatAcc) (string, error) {
+	maks := 1
+	for i := 0; i < max(f.Digit, 4); i++ {
+		maks *= 10
+	}
+	for coba := 0; coba < 50; coba++ {
+		var n int
+		err := tx.QueryRow(ctx, `INSERT INTO accession_seq(tanggal, terakhir) VALUES ($1, 1)
+			ON CONFLICT (tanggal) DO UPDATE SET terakhir = accession_seq.terakhir + 1
+			RETURNING terakhir`, hari.Format("2006-01-02")).Scan(&n)
+		if err != nil {
+			return "", err
+		}
+		if n >= maks {
+			return "", fmt.Errorf("nomor accession hari ini habis (maks %d); tambah digit di Pengaturan › Format Worklist", maks-1)
+		}
+		acc := f.Contoh(hari, n)
+		var ada bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM orders WHERE accession=$1)`, acc).Scan(&ada); err != nil {
+			return "", err
+		}
+		if !ada {
+			return acc, nil
+		}
+	}
+	return "", errors.New("tidak menemukan nomor accession kosong; periksa format accession")
 }
 
 // CreateOrder menyimpan order baru. Bila simrs_order_id sudah pernah dikirim,
 // order lama dikembalikan dengan created=false (SIMRS aman mengirim ulang).
-func (s *Store) CreateOrder(ctx context.Context, o *Order, loc *time.Location, aktor string) (res *Order, created bool, err error) {
+func (s *Store) CreateOrder(ctx context.Context, o *Order, loc *time.Location, fa FormatAcc, aktor string) (res *Order, created bool, err error) {
 	if o.SimrsOrderID != nil {
 		existing, err := scanOrder(s.Pool.QueryRow(ctx, `SELECT `+orderCols+` FROM orders WHERE simrs_order_id=$1`, *o.SimrsOrderID))
 		if err == nil {
@@ -96,7 +130,7 @@ func (s *Store) CreateOrder(ctx context.Context, o *Order, loc *time.Location, a
 	err = s.Tx(ctx, func(tx pgx.Tx) error {
 		acc := o.Accession // boleh dari SIMRS (mis. agar sama dengan ServiceRequest SATUSEHAT)
 		if acc == "" {
-			if acc, err = nextAccession(ctx, tx, time.Now().In(loc)); err != nil {
+			if acc, err = nextAccession(ctx, tx, time.Now().In(loc), fa); err != nil {
 				return err
 			}
 		}
@@ -165,10 +199,27 @@ func (s *Store) ListOrders(ctx context.Context, f OrderFilter) ([]*Order, error)
 }
 
 // OrdersMenunggu dipakai saat mencocokkan gambar nyasar secara manual.
+// No RM juga dicari tanpa tanda baca & nol di depan ("0-12-34" = "1234").
 func (s *Store) OrdersMenunggu(ctx context.Context, q string) ([]*Order, error) {
+	q = strings.TrimSpace(q)
+	var rm strings.Builder
+	for _, r := range strings.ToUpper(q) {
+		if (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') {
+			rm.WriteRune(r)
+		}
+	}
+	norm := strings.TrimLeft(rm.String(), "0")
 	return collectOrders(s.Pool.Query(ctx, `SELECT `+orderCols+` FROM orders
-		WHERE status IN ('MENUNGGU','DIFOTO') AND ($1='' OR no_rm ILIKE '%'||$1||'%' OR nama ILIKE '%'||$1||'%' OR accession ILIKE '%'||$1||'%')
-		ORDER BY jadwal DESC LIMIT 50`, strings.TrimSpace(q)))
+		WHERE status IN ('MENUNGGU','DIFOTO') AND ($1='' OR no_rm ILIKE '%'||$1||'%' OR nama ILIKE '%'||$1||'%' OR accession ILIKE '%'||$1||'%'
+			OR ($2 <> '' AND ltrim(regexp_replace(upper(no_rm), '[^A-Z0-9]', '', 'g'), '0') = $2))
+		ORDER BY jadwal DESC LIMIT 50`, q, norm))
+}
+
+// OrdersAktifRentang: order yang belum selesai dengan jadwal di [dari, sampai].
+func (s *Store) OrdersAktifRentang(ctx context.Context, dari, sampai time.Time) ([]*Order, error) {
+	return collectOrders(s.Pool.Query(ctx, `SELECT `+orderCols+` FROM orders
+		WHERE status IN ('MENUNGGU','DIFOTO') AND jadwal BETWEEN $1 AND $2
+		ORDER BY jadwal, id LIMIT 500`, dari, sampai))
 }
 
 // CancelOrder membatalkan order yang belum difoto.

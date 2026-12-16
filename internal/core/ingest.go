@@ -21,8 +21,8 @@ import (
 
 // fileInfo adalah tag penting dari satu file DICOM.
 type fileInfo struct {
-	Path, SOPUID, StudyUID, SeriesUID, Accession, PatientID, PatientName, Modalitas, StudyDate, SourceAE string
-	SeriesNumber, InstanceNumber                                                                         int
+	Path, SOPUID, StudyUID, SeriesUID, Accession, PatientID, PatientName, Modalitas, StudyDate, StudyTime, SourceAE string
+	SeriesNumber, InstanceNumber                                                                                    int
 }
 
 func readTags(path string) (*fileInfo, error) {
@@ -49,7 +49,7 @@ func readTags(path string) (*fileInfo, error) {
 		Path: path, SOPUID: get(tag.SOPInstanceUID), StudyUID: get(tag.StudyInstanceUID), SeriesUID: get(tag.SeriesInstanceUID),
 		SeriesNumber: num(tag.SeriesNumber), InstanceNumber: num(tag.InstanceNumber),
 		Accession: get(tag.AccessionNumber), PatientID: get(tag.PatientID), PatientName: get(tag.PatientName),
-		Modalitas: get(tag.Modality), StudyDate: get(tag.StudyDate), SourceAE: get(tag.SourceApplicationEntityTitle),
+		Modalitas: get(tag.Modality), StudyDate: get(tag.StudyDate), StudyTime: get(tag.StudyTime), SourceAE: get(tag.SourceApplicationEntityTitle),
 	}
 	if fi.SOPUID == "" || fi.StudyUID == "" {
 		return nil, errors.New("SOP Instance UID / Study Instance UID kosong")
@@ -147,13 +147,43 @@ func (c *Core) ingestStudy(ctx context.Context, files []*fileInfo) error {
 		return err
 	}
 	status, alasan := "COCOK", ""
+	aturan := c.AturanPencocokan()
+	viaRM := false // dicocokkan lewat No RM (UID/accession di gambar bukan buatan bridge)
 	switch {
 	case order == nil:
 		status, alasan = "NYASAR", "Tidak ada order dengan Study UID / Accession Number ini"
+		if aturan.Aktif {
+			cands, err := c.Kandidat(ctx, aturan, first.PatientID, first.Modalitas, c.waktuFoto(first.StudyDate, first.StudyTime))
+			if err != nil {
+				return err
+			}
+			switch len(cands) {
+			case 1:
+				order, status, alasan, viaRM = cands[0], "COCOK", "", true
+			case 0:
+				alasan += fmt.Sprintf(", dan tidak ada order aktif dengan No RM %s dalam ±%d jam", first.PatientID, aturan.JendelaJam)
+				if aturan.CekModalitas {
+					// beri tahu bila No RM sebenarnya cocok tetapi modalitasnya lain
+					tanpaMod := aturan
+					tanpaMod.CekModalitas = false
+					if lain, err := c.Kandidat(ctx, tanpaMod, first.PatientID, first.Modalitas, c.waktuFoto(first.StudyDate, first.StudyTime)); err == nil && len(lain) > 0 {
+						alasan = fmt.Sprintf("No RM %s cocok dengan order %s, tetapi modalitas berbeda (gambar %s, order %s). Periksa apakah ini pemeriksaan yang sama.",
+							first.PatientID, daftarAcc(lain), first.Modalitas, lain[0].Modalitas)
+					}
+				}
+			default:
+				alasan = fmt.Sprintf("No RM %s cocok dengan %d order aktif (%s). Pilih order yang benar.", first.PatientID, len(cands), daftarAcc(cands))
+			}
+		}
 	case order.Status == "DIBATALKAN":
 		status, alasan = "NYASAR", "Order "+order.Accession+" sudah dibatalkan"
-	case !strings.EqualFold(strings.TrimSpace(order.NoRM), first.PatientID):
+	case !aturan.SamaRM(order.NoRM, first.PatientID):
 		status, alasan = "NYASAR", fmt.Sprintf("No RM di gambar (%s) berbeda dengan order %s (%s)", first.PatientID, order.Accession, order.NoRM)
+	}
+	var tagsRM map[string]string
+	if viaRM {
+		// samakan identitas di file dengan order (seperti cocok manual)
+		tagsRM = tagOrder(order)
 	}
 
 	// 2. tentukan folder tujuan (studi susulan memakai folder lama)
@@ -192,6 +222,12 @@ func (c *Core) ingestStudy(ctx context.Context, files []*fileInfo) error {
 			return err
 		}
 		done = append(done, moved{f.Path, dst})
+		if tagsRM != nil {
+			if err := c.Engine.SetTags(ctx, dst, tagsRM); err != nil {
+				rollback(done)
+				return fmt.Errorf("gagal membetulkan tag file: %w", err)
+			}
+		}
 		in := &store.Instance{SOPUID: f.SOPUID, File: name + ".dcm", SeriesUID: f.SeriesUID,
 			SeriesNumber: f.SeriesNumber, InstanceNumber: f.InstanceNumber}
 		if err := c.Engine.Preview(ctx, dst, filepath.Join(abs, name+".jpg")); err != nil {
@@ -210,6 +246,23 @@ func (c *Core) ingestStudy(ctx context.Context, files []*fileInfo) error {
 	}
 	if status == "COCOK" {
 		st.OrderID = &order.ID
+	}
+	if viaRM {
+		st.Accession, st.PatientID, st.PatientName = order.Accession, order.NoRM, order.Nama
+		if existing != nil && existing.Status == "NYASAR" {
+			// gambar lama studi yang sama (masuk sebelum order ada) ikut dibetulkan
+			lama, err := c.Store.Instances(ctx, existing.ID)
+			if err != nil {
+				rollback(done)
+				return err
+			}
+			for _, in := range lama {
+				if err := c.Engine.SetTags(ctx, filepath.Join(abs, in.File), tagsRM); err != nil {
+					rollback(done)
+					return fmt.Errorf("gagal membetulkan tag file: %w", err)
+				}
+			}
+		}
 	}
 	err = c.Store.Tx(ctx, func(tx pgx.Tx) error {
 		saved, err := c.Store.UpsertStudy(ctx, tx, st)
@@ -238,6 +291,12 @@ func (c *Core) ingestStudy(ctx context.Context, files []*fileInfo) error {
 		if err := c.antreSatusehat(ctx, tx, saved.ID); err != nil {
 			return err
 		}
+		if viaRM {
+			if err := store.Audit(ctx, tx, "ALAT", "COCOK_OTOMATIS_RM", order.Accession,
+				fmt.Sprintf("studi %s (accession di alat: %s, No RM: %s) → order %s", first.StudyUID, first.Accession, first.PatientID, order.Accession)); err != nil {
+				return err
+			}
+		}
 		return store.Audit(ctx, tx, "ALAT", "GAMBAR_MASUK", order.Accession, fmt.Sprintf("%d gambar", len(files)))
 	})
 	if err != nil {
@@ -248,7 +307,7 @@ func (c *Core) ingestStudy(ctx context.Context, files []*fileInfo) error {
 		if err := c.Engine.RemoveWorklist(order.Accession); err != nil {
 			c.Log.Error("gagal menghapus worklist", "accession", order.Accession, "error", err)
 		}
-		c.Log.Info("gambar masuk dan cocok", "accession", order.Accession, "jumlah", len(files))
+		c.Log.Info("gambar masuk dan cocok", "accession", order.Accession, "jumlah", len(files), "lewat_no_rm", viaRM)
 	} else {
 		c.Log.Warn("gambar nyasar", "study_uid", first.StudyUID, "alasan", alasan)
 	}
@@ -265,7 +324,7 @@ func rollback(done []moved) {
 
 // enqueueReady memasukkan kabar "hasil siap" ke antrean kirim SIMRS.
 func (c *Core) enqueueReady(ctx context.Context, tx pgx.Tx, o *store.Order, studyID int64) error {
-	if c.Cfg.WebhookURL == "" {
+	if c.WebhookURL(ctx) == "" {
 		return nil
 	}
 	var jumlah int
@@ -308,15 +367,26 @@ func (c *Core) MatchManual(ctx context.Context, studyID int64, acc, user string)
 	if o.Status != "MENUNGGU" && o.Status != "DIFOTO" {
 		return fmt.Errorf("%w: order %s berstatus %s", store.ErrConflict, acc, o.Status)
 	}
-	ins, err := c.Store.Instances(ctx, st.ID)
-	if err != nil {
-		return err
-	}
-	tags := map[string]string{
+	return c.cocokkanStudi(ctx, st, o, user, "COCOK_MANUAL")
+}
+
+// tagOrder: identitas pasien & accession order yang ditulis ke file gambar.
+func tagOrder(o *store.Order) map[string]string {
+	return map[string]string{
 		"(0010,0020)": o.NoRM,
 		"(0010,0010)": strings.ToUpper(strings.ReplaceAll(o.Nama, "^", " ")),
 		"(0008,0050)": o.Accession,
 	}
+}
+
+// cocokkanStudi: pasangkan studi nyasar ke order (tag file dibetulkan, order
+// selesai, SIMRS & SATUSEHAT diberi tahu).
+func (c *Core) cocokkanStudi(ctx context.Context, st *store.Study, o *store.Order, user, aksi string) error {
+	ins, err := c.Store.Instances(ctx, st.ID)
+	if err != nil {
+		return err
+	}
+	tags := tagOrder(o)
 	for _, in := range ins {
 		if err := c.Engine.SetTags(ctx, filepath.Join(c.Cfg.StudiesDir(), st.Folder, in.File), tags); err != nil {
 			return fmt.Errorf("gagal membetulkan tag file: %w", err)
@@ -335,7 +405,7 @@ func (c *Core) MatchManual(ctx context.Context, studyID int64, acc, user string)
 		if err := c.antreSatusehat(ctx, tx, st.ID); err != nil {
 			return err
 		}
-		return store.Audit(ctx, tx, user, "COCOK_MANUAL", o.Accession,
+		return store.Audit(ctx, tx, user, aksi, o.Accession,
 			fmt.Sprintf("studi %s (No RM gambar: %s) → order %s", st.StudyUID, st.PatientID, o.Accession))
 	})
 	if err != nil {

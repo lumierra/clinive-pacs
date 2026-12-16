@@ -56,7 +56,7 @@ func (s *Server) orderJSON(r *http.Request, o *store.Order) map[string]any {
 }
 
 func (s *Server) apiKatalog(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]any{"data": s.Core.Cfg.KatalogList})
+	writeJSON(w, http.StatusOK, map[string]any{"data": s.Core.KatalogAktif()})
 }
 
 func (s *Server) apiCreateOrder(w http.ResponseWriter, r *http.Request) {

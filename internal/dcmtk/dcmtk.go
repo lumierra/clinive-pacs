@@ -34,6 +34,7 @@ type WorklistItem struct {
 	DokterPengirim string
 	NoRegistrasi   string
 	Jadwal         time.Time // sudah dalam zona waktu RS
+	CharSet        string    // (0008,0005), mis. "ISO_IR 100"; kosong = ASCII
 }
 
 // Engine adalah semua yang dibutuhkan bridge dari "mesin DICOM".
@@ -226,7 +227,14 @@ func Clean(s string, max int) string {
 	return out
 }
 
-func worklistDump(it WorklistItem) string {
+// TagWL adalah satu baris isi worklist. Level 1 = di dalam Scheduled Procedure Step.
+type TagWL struct {
+	Tag, VR, Nilai string
+	Level          int
+}
+
+// WorklistTags: isi worklist persis seperti yang diterima alat (juga dipakai pratinjau di layar).
+func WorklistTags(it WorklistItem) []TagWL {
 	lahir := ""
 	if it.TglLahir != nil {
 		lahir = it.TglLahir.Format("20060102")
@@ -242,30 +250,56 @@ func worklistDump(it WorklistItem) string {
 	}
 	desc := Clean(it.Pemeriksaan, 64)
 	acc := Clean(it.Accession, 16)
-	lines := []string{
-		"# Worklist " + acc + " - dibuat oleh bridge-radiologi",
-		"(0008,0005) CS [ISO_IR 100]",
-		"(0008,0050) SH [" + acc + "]",
-		"(0008,0090) PN [" + Clean(it.DokterPengirim, 64) + "]",
-		"(0010,0010) PN [" + strings.ToUpper(Clean(it.Nama, 64)) + "]",
-		"(0010,0020) LO [" + Clean(it.NoRM, 64) + "]",
-		"(0010,0030) DA [" + lahir + "]",
-		"(0010,0040) CS [" + jk + "]",
-		"(0020,000d) UI [" + it.StudyUID + "]",
-		"(0032,1060) LO [" + desc + "]",
-		"(0038,0010) LO [" + Clean(it.NoRegistrasi, 64) + "]",
-		"(0040,0100) SQ",
-		"(fffe,e000) -",
-		"(0008,0060) CS [" + Clean(it.Modalitas, 16) + "]",
-		"(0040,0001) AE [" + Clean(it.StationAE, 16) + "]",
-		"(0040,0002) DA [" + it.Jadwal.Format("20060102") + "]",
-		"(0040,0003) TM [" + it.Jadwal.Format("150405") + "]",
-		"(0040,0006) PN []",
-		"(0040,0007) LO [" + desc + "]",
-		"(0040,0009) SH [" + acc + "]",
-		"(fffe,e00d) -",
-		"(fffe,e0dd) -",
-		"(0040,1001) SH [" + acc + "]",
+	return []TagWL{
+		{"(0008,0005)", "CS", it.CharSet, 0},
+		{"(0008,0050)", "SH", acc, 0},
+		{"(0008,0090)", "PN", Clean(it.DokterPengirim, 64), 0},
+		{"(0010,0010)", "PN", Clean(it.Nama, 64), 0},
+		{"(0010,0020)", "LO", Clean(it.NoRM, 64), 0},
+		{"(0010,0030)", "DA", lahir, 0},
+		{"(0010,0040)", "CS", jk, 0},
+		{"(0020,000d)", "UI", it.StudyUID, 0},
+		{"(0032,1060)", "LO", desc, 0},
+		{"(0038,0010)", "LO", Clean(it.NoRegistrasi, 64), 0},
+		{"(0008,0060)", "CS", Clean(it.Modalitas, 16), 1},
+		{"(0040,0001)", "AE", Clean(it.StationAE, 16), 1},
+		{"(0040,0002)", "DA", it.Jadwal.Format("20060102"), 1},
+		{"(0040,0003)", "TM", it.Jadwal.Format("150405"), 1},
+		{"(0040,0006)", "PN", "", 1},
+		{"(0040,0007)", "LO", desc, 1},
+		{"(0040,0009)", "SH", acc, 1},
+		{"(0040,1001)", "SH", acc, 0},
+	}
+}
+
+func worklistDump(it WorklistItem) string {
+	lines := []string{"# Worklist " + Clean(it.Accession, 16) + " - dibuat oleh bridge-radiologi"}
+	diSQ := false
+	for _, t := range WorklistTags(it) {
+		if t.Tag == "(0008,0005)" && t.Nilai == "" {
+			continue // tanpa Specific Character Set = ASCII
+		}
+		if t.Level == 1 && !diSQ {
+			lines = append(lines, "(0040,0100) SQ", "(fffe,e000) -")
+			diSQ = true
+		}
+		if t.Level == 0 && diSQ {
+			lines = append(lines, "(fffe,e00d) -", "(fffe,e0dd) -")
+			diSQ = false
+		}
+		lines = append(lines, t.Tag+" "+t.VR+" ["+t.Nilai+"]")
 	}
 	return strings.Join(lines, "\n") + "\n"
+}
+
+// Echo mengirim C-ECHO (semacam "ping" DICOM) ke host:port. out berisi keluaran echoscu
+// untuk dijelaskan ke pengguna bila gagal.
+func (d *DCMTK) Echo(ctx context.Context, callingAE, calledAE, host string, port int) (out string, err error) {
+	ctx, cancel := context.WithTimeout(ctx, 25*time.Second)
+	defer cancel()
+	var b bytes.Buffer
+	c := d.cmd(ctx, "echoscu", "-to", "8", "-ta", "8", "-td", "8", "-aet", callingAE, "-aec", calledAE, host, itoa(port))
+	c.Stdout, c.Stderr = &b, &b
+	err = c.Run()
+	return strings.TrimSpace(b.String()), err
 }

@@ -59,6 +59,23 @@ def summarize(ds):
     return out
 
 
+def kontak(event, aksi):
+    """Baris log yang dibaca bridge untuk halaman Perangkat."""
+    a = event.assoc
+
+    def bersih(v):
+        v = (v.decode(errors="replace") if isinstance(v, bytes) else str(v or "")).strip()
+        return v.replace(" ", "_") or "-"
+
+    alamat = bersih(getattr(a.requestor, "address", ""))
+    log.info("KONTAK mpps %s %s %s %s", alamat, bersih(a.requestor.ae_title), bersih(a.acceptor.ae_title), aksi)
+
+
+def on_echo(event):
+    kontak(event, "echo")
+    return 0x0000
+
+
 class Server:
     def __init__(self, folder):
         self.events = os.path.join(folder, "events")
@@ -97,6 +114,7 @@ class Server:
         if info.get("status") != "IN PROGRESS":
             return 0x0106, None  # N-CREATE wajib berstatus IN PROGRESS
         self.emit("create", uid, info, event.assoc.requestor.ae_title)
+        kontak(event, "create")
         ds.SOPClassUID = ModalityPerformedProcedureStep
         ds.SOPInstanceUID = uid
         return 0x0000, ds
@@ -115,6 +133,7 @@ class Server:
         if info.get("status") not in STATUS_VALID:
             return 0x0106, None
         self.emit("set", uid, info, event.assoc.requestor.ae_title)
+        kontak(event, "set")
         ds = Dataset()
         ds.SOPClassUID = ModalityPerformedProcedureStep
         ds.SOPInstanceUID = uid
@@ -134,7 +153,7 @@ def main():
     ae = AE(ae_title=a.ae)
     ae.add_supported_context(ModalityPerformedProcedureStep)
     ae.add_supported_context(Verification)
-    handlers = [(evt.EVT_N_CREATE, srv.on_create), (evt.EVT_N_SET, srv.on_set)]
+    handlers = [(evt.EVT_N_CREATE, srv.on_create), (evt.EVT_N_SET, srv.on_set), (evt.EVT_C_ECHO, on_echo)]
     log.info("server MPPS berjalan AE=%s port=%d", a.ae, a.port)
     ae.start_server(("0.0.0.0", a.port), evt_handlers=handlers, block=True)
 

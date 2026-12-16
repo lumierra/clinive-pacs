@@ -28,6 +28,10 @@ type Supervisor struct {
 	log   *slog.Logger
 	mu    sync.Mutex
 	procs map[string]*ProcStatus
+
+	// OnKontak (boleh nil) menerima setiap sambungan alat yang terbaca dari log
+	// server DICOM. Diisi sebelum Start.
+	OnKontak func(Kontak)
 }
 
 func NewSupervisor(d *DCMTK, log *slog.Logger) *Supervisor {
@@ -44,19 +48,25 @@ func (s *Supervisor) Start(ctx context.Context, ae string, worklistRoot string, 
 	if err := os.MkdirAll(incoming, 0o755); err != nil {
 		return err
 	}
-	go s.keep(ctx, "worklist (wlmscpfs)", worklistPort, "wlmscpfs",
-		"-dfr", "-dfp", worklistRoot, itoa(worklistPort))
-	go s.keep(ctx, "terima gambar (storescp)", storePort, "storescp",
-		"-aet", ae, "-od", incoming, "-su", "st", itoa(storePort))
+	// -d: log rinci dibaca pengurai (alamat & AE alat); yang ditulis ke log
+	// bridge hanya peringatan/galat.
+	go s.keep(ctx, "worklist (wlmscpfs)", "WORKLIST", worklistPort, "wlmscpfs",
+		"-d", "-dfr", "-dfp", worklistRoot, itoa(worklistPort))
+	go s.keep(ctx, "terima gambar (storescp)", "GAMBAR", storePort, "storescp",
+		"-d", "-aet", ae, "-od", incoming, "-su", "st", itoa(storePort))
 	return nil
 }
 
 // StartMPPS menjalankan server MPPS (pynetdicom) dengan pola yang sama.
 func (s *Supervisor) StartMPPS(ctx context.Context, python, script, ae string, port int, dir string) {
-	go s.keep(ctx, "status alat (MPPS)", port, python, script, "--ae", ae, "--port", itoa(port), "--dir", dir)
+	go s.keep(ctx, "status alat (MPPS)", "MPPS", port, python, script, "--ae", ae, "--port", itoa(port), "--dir", dir)
 }
 
-func (s *Supervisor) keep(ctx context.Context, nama string, port int, prog string, args ...string) {
+func (s *Supervisor) keep(ctx context.Context, nama, layanan string, port int, prog string, args ...string) {
+	var pg *pengurai
+	if s.OnKontak != nil {
+		pg = newPengurai(layanan, s.OnKontak)
+	}
 	st := &ProcStatus{Nama: nama, Port: port}
 	s.mu.Lock()
 	s.procs[nama] = st
@@ -70,7 +80,21 @@ func (s *Supervisor) keep(ctx context.Context, nama string, port int, prog strin
 		go func() {
 			sc := bufio.NewScanner(pr)
 			for sc.Scan() {
-				s.log.Info(sc.Text(), "proses", prog)
+				l := sc.Text()
+				if pg == nil {
+					s.log.Info(l, "proses", prog)
+					continue
+				}
+				pg.baris(l)
+				// DCMTK berjalan dengan -d: hanya peringatan/galat yang ditulis.
+				// MPPS (Python) tetap ditulis kecuali baris KONTAK.
+				if layanan == "MPPS" {
+					if !reKontakMPPS.MatchString(l) {
+						s.log.Info(l, "proses", prog)
+					}
+				} else if barisPenting(l) {
+					s.log.Info(l, "proses", prog)
+				}
 			}
 		}()
 		mulai := time.Now()

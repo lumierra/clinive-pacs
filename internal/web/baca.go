@@ -91,7 +91,7 @@ func (s *Server) bacaForm(w http.ResponseWriter, r *http.Request, se *session) {
 	data := s.pageData(r, se, "baca")
 	data["B"] = b
 	data["Viewer"] = s.viewerLink(b.Studies)
-	data["Template"] = s.Core.Cfg.Katalog[b.O.PemeriksaanKode]
+	data["Template"] = s.Core.PemeriksaanTemplate(b.O.PemeriksaanKode)
 	// isi awal form: draft, atau (untuk addendum) laporan final terakhir sebagai titik awal
 	isi := store.EksInput{}
 	switch {

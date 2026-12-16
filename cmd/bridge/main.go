@@ -130,12 +130,28 @@ func serve(log *slog.Logger) error {
 		}
 		engine := &dcmtk.DCMTK{Bin: cfg.DCMTKBin, WorklistDir: cfg.WorklistDir()}
 		c := &core.Core{Cfg: cfg, Store: st, Engine: engine, Log: log}
+		if err := c.MuatKatalog(ctx); err != nil {
+			return fmt.Errorf("katalog pemeriksaan: %w", err)
+		}
+		if err := c.MuatPencocokan(ctx); err != nil {
+			return err
+		}
+		if err := c.MuatFormatWorklist(ctx); err != nil {
+			return err
+		}
+		if err := c.SinkronAEAlias(ctx); err != nil {
+			log.Error("AE cadangan gagal disiapkan", "error", err)
+		}
+		if len(c.KatalogAktif()) == 0 {
+			log.Warn("katalog pemeriksaan kosong: isi di Pengaturan › Katalog Pemeriksaan sebelum menerima order")
+		}
 
 		var sup *dcmtk.Supervisor
 		if cfg.DCMTKDisable {
 			log.Warn("BRIDGE_DCMTK_DISABLE=1: server DICOM tidak dijalankan (mode pengembangan)")
 		} else {
 			sup = dcmtk.NewSupervisor(engine, log)
+			sup.OnKontak = c.PencatatKontak(ctx)
 			if err := sup.Start(ctx, cfg.AETitle, filepath.Dir(cfg.WorklistDir()), cfg.WorklistPort, cfg.IncomingDir(), cfg.StorePort); err != nil {
 				return err
 			}
@@ -172,7 +188,29 @@ func serve(log *slog.Logger) error {
 		}()
 		go c.BackfillSeries(ctx)
 		go c.RunForward(ctx)
-		go (&notify.Worker{Store: st, URL: cfg.WebhookURL, Secret: cfg.Secret, Log: log}).Run(ctx)
+		go (&notify.Worker{Store: st, Conf: c.WebhookConf, Log: log}).Run(ctx)
+		// log API disimpan 90 hari
+		go func() {
+			t := time.NewTicker(6 * time.Hour)
+			defer t.Stop()
+			for {
+				if n, err := st.PurgeAPILog(ctx, time.Now().AddDate(0, 0, -90)); err != nil {
+					log.Warn("bersihkan log API", "error", err)
+				} else if n > 0 {
+					log.Info("log API lama dihapus", "jumlah", n)
+				}
+				if n, err := st.PurgeKontak(ctx, time.Now().AddDate(0, 0, -90)); err != nil {
+					log.Warn("bersihkan riwayat sambungan alat", "error", err)
+				} else if n > 0 {
+					log.Info("riwayat sambungan alat lama dihapus", "jumlah", n)
+				}
+				select {
+				case <-ctx.Done():
+					return
+				case <-t.C:
+				}
+			}
+		}()
 
 		srv, err := web.New(c, sup, log)
 		if err != nil {

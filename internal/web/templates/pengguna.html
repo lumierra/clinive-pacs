@@ -224,8 +224,3 @@
 {{else if eq . "DOKTER"}}<span class="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-sky-100 px-2.5 py-0.5 text-[11px] font-semibold text-sky-800"><i class="fa-solid fa-user-doctor"></i> Dokter</span>
 {{else}}<span class="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800"><i class="fa-solid fa-x-ray"></i> Radiografer</span>{{end}}
 {{end}}
-
-{{define "aktifbadge"}}
-{{if .}}<span class="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-green-100 px-2.5 py-0.5 text-[11px] font-semibold text-green-800"><i class="fa-solid fa-circle text-[6px]"></i> Aktif</span>
-{{else}}<span class="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-gray-200 px-2.5 py-0.5 text-[11px] font-semibold text-gray-600"><i class="fa-solid fa-ban"></i> Nonaktif</span>{{end}}
-{{end}}

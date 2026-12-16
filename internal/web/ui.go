@@ -100,7 +100,7 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request, se *session) 
 		s.fail(w, err)
 		return
 	}
-	data["Katalog"] = s.Core.Cfg.KatalogList
+	data["Katalog"] = s.Core.KatalogAktif()
 	s.render(w, "orders", "", data)
 }
 

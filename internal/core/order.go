@@ -14,6 +14,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"bridge-radiologi/internal/config"
@@ -26,6 +27,11 @@ type Core struct {
 	Store  *store.Store
 	Engine dcmtk.Engine
 	Log    *slog.Logger
+
+	katMu sync.RWMutex
+	kat   []config.Pemeriksaan // katalog dari database; nil = belum dimuat
+	fmtWL *FormatWorklist      // format worklist; nil = bawaan
+	cocok *Pencocokan          // aturan pencocokan otomatis; nil = bawaan
 }
 
 // OrderInput adalah isi JSON yang dikirim SIMRS (juga dipakai form order manual).
@@ -68,9 +74,11 @@ func (c *Core) validate(in *OrderInput) (*store.Order, error) {
 	if dcmtk.Clean(in.Nama, 64) == "" {
 		errs["nama"] = "wajib diisi"
 	}
-	p, ok := c.Cfg.Katalog[in.Pemeriksaan]
+	p, ok := c.CariPemeriksaan(in.Pemeriksaan)
 	if !ok {
 		errs["pemeriksaan"] = "kode tidak dikenal; lihat GET /api/v1/pemeriksaan"
+	} else if p.Nonaktif {
+		errs["pemeriksaan"] = "pemeriksaan ini sedang nonaktif di katalog bridge"
 	}
 	var lahir *time.Time
 	if s := strings.TrimSpace(in.TglLahir); s != "" {
@@ -136,7 +144,7 @@ func (c *Core) CreateOrder(ctx context.Context, in OrderInput, aktor, sumber str
 		return nil, false, err
 	}
 	o.Sumber = sumber
-	saved, created, err := c.Store.CreateOrder(ctx, o, c.Cfg.Location, aktor)
+	saved, created, err := c.Store.CreateOrder(ctx, o, c.Cfg.Location, c.Format().FormatAcc(), aktor)
 	if err != nil {
 		return nil, false, err
 	}
@@ -146,16 +154,20 @@ func (c *Core) CreateOrder(ctx context.Context, in OrderInput, aktor, sumber str
 			c.Log.Error("gagal menulis worklist", "accession", saved.Accession, "error", err)
 			return saved, created, fmt.Errorf("order tersimpan (%s) tetapi worklist gagal ditulis: %w", saved.Accession, err)
 		}
+		if created {
+			// pasien mungkin sudah difoto sebelum order dibuat (gambar nyasar)
+			go func(o *store.Order) {
+				bctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+				defer cancel()
+				c.CocokkanNyasarUntukOrder(bctx, o)
+			}(saved)
+		}
 	}
 	return saved, created, nil
 }
 
 func (c *Core) worklistItem(o *store.Order) dcmtk.WorklistItem {
-	return dcmtk.WorklistItem{
-		Accession: o.Accession, StudyUID: o.StudyUID, NoRM: o.NoRM, Nama: o.Nama, TglLahir: o.TglLahir,
-		JK: o.JK, Pemeriksaan: o.PemeriksaanNama, Modalitas: o.Modalitas, StationAE: o.StationAE,
-		DokterPengirim: o.DokterPengirim, NoRegistrasi: o.NoRegistrasi, Jadwal: o.Jadwal.In(c.Cfg.Location),
-	}
+	return c.WorklistItemDengan(o, c.Format())
 }
 
 // CancelOrder membatalkan order dan menghapusnya dari worklist alat.

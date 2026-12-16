@@ -171,7 +171,15 @@ func (s *Store) StudiesPasien(ctx context.Context, patientID string) ([]*Study, 
 
 // SetStudyCocok menautkan studi nyasar ke order (pencocokan manual).
 func (s *Store) SetStudyCocok(ctx context.Context, tx pgx.Tx, studyID, orderID int64, acc, noRM, nama string) error {
-	_, err := tx.Exec(ctx, `UPDATE studies SET status='COCOK', alasan='', order_id=$2, accession=$3,
-		patient_id=$4, patient_name=$5, updated_at=now() WHERE id=$1`, studyID, orderID, acc, noRM, nama)
-	return err
+	// hanya studi yang masih nyasar: mencegah satu studi dicocokkan dua kali
+	// (mis. manual dan otomatis bersamaan)
+	tag, err := tx.Exec(ctx, `UPDATE studies SET status='COCOK', alasan='', order_id=$2, accession=$3,
+		patient_id=$4, patient_name=$5, updated_at=now() WHERE id=$1 AND status='NYASAR'`, studyID, orderID, acc, noRM, nama)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrConflict
+	}
+	return nil
 }

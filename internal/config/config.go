@@ -22,6 +22,8 @@ type Pemeriksaan struct {
 	// Template awal ekspertise (opsional), mempercepat dokter untuk hasil normal.
 	TemplateTemuan string `json:"template_temuan,omitempty"`
 	TemplateKesan  string `json:"template_kesan,omitempty"`
+	// Nonaktif: tidak bisa dipesan lagi (riwayat order tetap). Diatur dari layar Pengaturan.
+	Nonaktif bool `json:"nonaktif,omitempty"`
 }
 
 type Config struct {
@@ -148,7 +150,11 @@ func Load() (*Config, error) {
 }
 
 func (c *Config) loadKatalog(path string) error {
+	// File ini hanya isi awal: setelah tabel katalog di database berisi, katalog diatur dari layar.
 	b, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
 	if err != nil {
 		return fmt.Errorf("katalog pemeriksaan %s: %w", path, err)
 	}
@@ -168,9 +174,6 @@ func (c *Config) loadKatalog(path string) error {
 		}
 		c.Katalog[p.Kode] = p
 		c.KatalogList = append(c.KatalogList, p)
-	}
-	if len(list) == 0 {
-		return errors.New("katalog pemeriksaan kosong")
 	}
 	return nil
 }

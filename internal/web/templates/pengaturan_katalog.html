@@ -1,0 +1,180 @@
+{{template "top" .}}
+<div x-data="halKatalog" @keydown.escape.window="tutup()">
+  {{template "peng_head" .}}
+
+  <div class="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-4">
+    {{template "kartu" (dict "judul" "Pemeriksaan aktif" "nilai" (index .Jml "aktif") "ikon" "fa-list-check")}}
+    {{template "kartu" (dict "judul" "Jenis modalitas" "nilai" (index .Jml "modalitas") "ikon" "fa-x-ray")}}
+    {{template "kartu" (dict "judul" "Punya template normal" "nilai" (index .Jml "template") "ikon" "fa-file-medical")}}
+    {{template "kartu" (dict "judul" "Nonaktif" "nilai" (index .Jml "nonaktif") "ikon" "fa-ban" "akhir" true)}}
+  </div>
+
+  <div class="mt-4 flex items-start gap-2.5 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2.5 text-xs text-sky-900 sm:px-4">
+    <i class="fa-solid fa-circle-info mt-0.5 text-sky-600"></i>
+    <div class="space-y-1">
+      <p><b>Kode</b> harus sama persis dengan kode yang dikirim SIMRS di <code class="rounded bg-white/70 px-1 font-mono">pemeriksaan</code>. <b>Nama</b> dan <b>modalitas</b> itulah yang muncul di daftar pasien pada alat.</p>
+      <p>Perubahan langsung berlaku untuk order baru. Order yang sudah ada tidak ikut berubah.</p>
+    </div>
+  </div>
+
+  <section class="mt-4 rounded-lg border border-gray-200 bg-white shadow-sm" aria-labelledby="judulKatalog">
+    <div class="flex flex-col gap-3 border-b border-gray-200 px-3 py-3 sm:px-4 md:flex-row md:items-center md:justify-between md:px-6">
+      <div>
+        <h3 id="judulKatalog" class="text-base font-medium text-gray-900">Katalog pemeriksaan</h3>
+        <p class="text-xs text-gray-500">Daftar pemeriksaan yang boleh dipesan SIMRS dan order manual.</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="relative min-w-0 grow md:w-56 md:grow-0">
+          <input type="search" x-model="q" placeholder="Cari kode / nama..." aria-label="Cari pemeriksaan" autocomplete="off"
+            class="w-full rounded-xl border border-gray-200 bg-gray-50 py-2 pl-9 pr-3 text-xs font-medium text-gray-800 focus:border-emerald-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30">
+          <i class="fa-solid fa-magnifying-glass pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-emerald-600"></i>
+        </div>
+        <a href="/pengaturan/katalog/ekspor" title="Unduh katalog sebagai pemeriksaan.json (cadangan / pindah server)" class="inline-flex items-center rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-medium text-gray-600 hover:border-emerald-300 hover:text-primary"><i class="fa-solid fa-file-arrow-down mr-1.5"></i>Ekspor JSON</a>
+        <button type="button" @click="tambah()" class="inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-lg bg-primary px-3 py-2 text-xs font-medium text-white transition-transform duration-300 hover:scale-105 hover:bg-primary-light focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 sm:px-4"><i class="fa-solid fa-plus mr-1.5"></i>Tambah pemeriksaan</button>
+      </div>
+    </div>
+
+    <div class="hidden overflow-x-auto md:block">
+    <table class="min-w-full divide-y divide-gray-200">
+      <thead class="bg-gray-50"><tr class="text-left text-xs font-medium uppercase tracking-wider text-gray-500">
+        <th class="px-4 py-2 lg:px-6 lg:py-3">Pemeriksaan</th><th class="px-4 py-2 lg:px-6 lg:py-3">Modalitas</th>
+        <th class="px-4 py-2 lg:px-6 lg:py-3">AE alat tujuan</th><th class="px-4 py-2 text-center lg:px-6 lg:py-3">Template</th>
+        <th class="px-4 py-2 lg:px-6 lg:py-3">Dipakai</th><th class="px-4 py-2 text-center lg:px-6 lg:py-3">Status</th>
+        <th class="px-4 py-2 text-center lg:px-6 lg:py-3">Aksi</th></tr></thead>
+      <tbody class="divide-y divide-gray-200 bg-white text-xs">
+      {{range .Rows}}
+        <tr class="hover:bg-emerald-50/40 {{if .P.Nonaktif}}bg-gray-50/70{{end}}" {{template "kt_data" .}} x-show="cocok($el)">
+          <td class="px-4 py-3 lg:px-6">{{template "kt_nama" .P}}</td>
+          <td class="px-4 py-3 lg:px-6">{{template "kt_modal" .P.Modalitas}}</td>
+          <td class="px-4 py-3 font-mono text-gray-700 lg:px-6">{{if .P.StationAE}}{{.P.StationAE}}{{else}}<span class="font-sans text-gray-400" title="Order muncul di semua alat dengan modalitas yang sama">semua alat {{.P.Modalitas}}</span>{{end}}</td>
+          <td class="px-4 py-3 text-center lg:px-6">{{if or .P.TemplateKesan .P.TemplateTemuan}}<i class="fa-solid fa-circle-check text-emerald-600" title="Ada template normal"></i>{{else}}<span class="text-gray-300">—</span>{{end}}</td>
+          <td class="whitespace-nowrap px-4 py-3 text-gray-600 lg:px-6">{{if .Pakai.Jumlah}}{{.Pakai.Jumlah}} order<span class="block text-[11px] text-gray-400">terakhir {{tglp .Pakai.Terakhir}}</span>{{else}}<span class="text-gray-300">belum pernah</span>{{end}}</td>
+          <td class="px-4 py-3 text-center lg:px-6">{{template "aktifbadge" (not .P.Nonaktif)}}</td>
+          <td class="px-4 py-3 lg:px-6"><div class="flex items-center justify-center gap-1">{{template "kt_aksi" .}}</div></td>
+        </tr>
+      {{else}}
+        <tr><td colspan="7" class="px-4 py-10 text-center text-gray-400"><i class="fa-solid fa-list-check text-3xl"></i><p class="mt-2 text-sm">Katalog masih kosong. Tambahkan pemeriksaan sebelum SIMRS mengirim order.</p></td></tr>
+      {{end}}
+      </tbody>
+    </table>
+    </div>
+
+    <div class="divide-y divide-gray-100 md:hidden">
+      {{range .Rows}}
+      <div class="px-3 py-3 {{if .P.Nonaktif}}bg-gray-50/70{{end}}" {{template "kt_data" .}} x-show="cocok($el)">
+        <div class="flex items-start justify-between gap-2">{{template "kt_nama" .P}}{{template "aktifbadge" (not .P.Nonaktif)}}</div>
+        <div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500">
+          {{template "kt_modal" .P.Modalitas}}
+          <span><i class="fa-solid fa-network-wired mr-1"></i>{{if .P.StationAE}}<span class="font-mono">{{.P.StationAE}}</span>{{else}}semua alat {{.P.Modalitas}}{{end}}</span>
+          {{if or .P.TemplateKesan .P.TemplateTemuan}}<span class="text-emerald-700"><i class="fa-solid fa-file-medical mr-1"></i>template</span>{{end}}
+          <span>{{if .Pakai.Jumlah}}{{.Pakai.Jumlah}} order{{else}}belum dipakai{{end}}</span>
+        </div>
+        <div class="mt-2 flex items-center gap-1">{{template "kt_aksi" .}}</div>
+      </div>
+      {{else}}
+      <div class="px-3 py-8 text-center text-gray-400"><i class="fa-solid fa-list-check text-2xl"></i><p class="mt-2 text-xs">Katalog masih kosong</p></div>
+      {{end}}
+    </div>
+    <p x-show="kosong" x-cloak class="px-4 py-8 text-center text-xs text-gray-400">Tidak ada pemeriksaan yang cocok dengan "<span x-text="q"></span>"</p>
+    <p class="border-t border-gray-200 bg-gray-50 px-3 py-3 text-xs text-gray-600 sm:px-4 md:px-6"><i class="fa-solid fa-shield-halved mr-1.5 text-emerald-600"></i>Pemeriksaan yang sudah pernah dipesan tidak bisa dihapus, hanya dinonaktifkan, supaya riwayat dan laporan tetap utuh.</p>
+  </section>
+
+  <!-- modal tambah / ubah -->
+  <div x-show="modal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-gray-600/50 p-2 sm:p-6" role="dialog" aria-modal="true" aria-labelledby="judulFormKt">
+    <form @submit.prevent="simpan($el)" class="flex max-h-full w-full max-w-2xl flex-col rounded-lg border-t-4 border-teal-500 bg-white shadow-2xl">
+      <div class="flex items-center justify-between rounded-t-lg bg-gradient-to-r from-teal-50 to-blue-50 px-3 py-2">
+        <div class="flex items-center gap-3"><span class="flex h-10 w-10 items-center justify-center rounded-full bg-teal-100"><i class="fa-solid fa-list-check text-lg text-teal-600"></i></span>
+          <h3 id="judulFormKt" class="text-sm font-bold text-gray-800" x-text="f.baru ? 'Tambah Pemeriksaan' : 'Ubah Pemeriksaan'"></h3></div>
+        <button type="button" @click="tutup()" class="p-2 text-gray-400 hover:text-teal-500" aria-label="Tutup"><i class="fa-solid fa-circle-xmark text-xl"></i></button>
+      </div>
+      <div class="min-h-0 overflow-y-auto p-3 sm:p-4">
+        <p x-show="galat" x-text="galat" role="alert" class="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700"></p>
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div>
+            <label for="kt-kode" class="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-gray-700">Kode dari SIMRS <span class="text-red-500">*</span></label>
+            <input id="kt-kode" name="kode" x-model="f.kode" :readonly="!f.baru" required maxlength="32" autocomplete="off" placeholder="mis. THORAX_PA"
+              @input="f.kode = f.kode.toUpperCase().replace(/\s+/g, '_')"
+              :class="f.baru ? 'bg-white' : 'bg-gray-100 text-gray-500'"
+              class="w-full rounded-lg border border-gray-200 px-3 py-2.5 font-mono text-xs font-medium text-gray-800 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/30">
+            <p class="mt-1 text-[11px] text-gray-400" x-text="f.baru ? 'Huruf besar, angka, garis bawah. Tidak bisa diubah setelah disimpan.' : 'Kode tidak bisa diubah. Buat pemeriksaan baru bila SIMRS memakai kode lain.'"></p>
+          </div>
+          <div>
+            <label for="kt-mod" class="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-gray-700">Modalitas <span class="text-red-500">*</span></label>
+            <select id="kt-mod" name="modalitas" x-model="f.modalitas" required
+              class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-xs font-medium text-gray-800 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/30">
+              <option value="">— pilih —</option>
+              {{range .Modalitas}}<option value="{{.Kode}}">{{.Kode}} · {{.Nama}}</option>{{end}}
+            </select>
+            <p class="mt-1 text-[11px] text-gray-400">Alat hanya menampilkan order dengan modalitas yang dicarinya</p>
+          </div>
+          <div class="sm:col-span-2">
+            <label for="kt-nama" class="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-gray-700">Nama pemeriksaan <span class="text-red-500">*</span></label>
+            <input id="kt-nama" name="nama" x-model="f.nama" required maxlength="64" autocomplete="off" placeholder="mis. Thorax PA"
+              class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-xs font-medium text-gray-800 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/30">
+          </div>
+          <div class="sm:col-span-2">
+            <label for="kt-ae" class="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-gray-700">AE Title alat tujuan</label>
+            <input id="kt-ae" name="station_ae" x-model="f.station_ae" maxlength="16" autocomplete="off" placeholder="kosongkan = semua alat dengan modalitas ini"
+              class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 font-mono text-xs font-medium text-gray-800 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/30">
+            <p class="mt-1 text-[11px] text-gray-400">Isi hanya bila alat mencari worklist berdasarkan AE Title-nya sendiri. Kalau diisi tapi tidak cocok, order tidak muncul di alat.</p>
+          </div>
+        </div>
+
+        <div class="mt-3 rounded-lg border border-emerald-200 bg-emerald-50/60 p-3">
+          <p class="text-[11px] font-semibold uppercase tracking-wider text-emerald-800"><i class="fa-solid fa-display mr-1"></i>Pratinjau di daftar pasien alat</p>
+          <dl class="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
+            <dt class="text-gray-500">Pemeriksaan</dt><dd class="font-mono text-gray-900" x-text="dicom(f.nama, 64) || '—'"></dd>
+            <dt class="text-gray-500">Modalitas</dt><dd class="font-mono text-gray-900" x-text="f.modalitas || '—'"></dd>
+            <dt class="text-gray-500">Untuk alat</dt><dd class="font-mono text-gray-900" x-text="f.station_ae ? f.station_ae : ('semua alat ' + (f.modalitas || ''))"></dd>
+          </dl>
+          <p class="mt-2 text-[11px] text-gray-500" x-show="f.nama && dicom(f.nama, 64) !== f.nama.trim()">Huruf khusus/aksen diganti agar terbaca di alat.</p>
+        </div>
+
+        <details class="mt-3 rounded-lg border border-gray-200" :open="f.template_temuan || f.template_kesan">
+          <summary class="cursor-pointer px-3 py-2 text-xs font-semibold text-gray-700"><i class="fa-solid fa-file-medical mr-1.5 text-emerald-600"></i>Template normal untuk dokter <span class="font-normal text-gray-400">(opsional)</span></summary>
+          <div class="space-y-3 border-t border-gray-200 p-3">
+            <div>
+              <label for="kt-tt" class="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-gray-700">Temuan</label>
+              <textarea id="kt-tt" name="template_temuan" x-model="f.template_temuan" rows="5" maxlength="4000"
+                class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-xs text-gray-800 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/30"></textarea>
+            </div>
+            <div>
+              <label for="kt-tk" class="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-gray-700">Kesan</label>
+              <textarea id="kt-tk" name="template_kesan" x-model="f.template_kesan" rows="2" maxlength="2000"
+                class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-xs text-gray-800 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/30"></textarea>
+            </div>
+            <p class="text-[11px] text-gray-400">Muncul sebagai tombol "Template normal" di halaman baca. Dokter tetap bisa mengubahnya.</p>
+          </div>
+        </details>
+      </div>
+      <div class="flex items-center justify-end gap-2 rounded-b-lg border-t bg-gradient-to-r from-gray-50 to-teal-50 px-3 py-2">
+        <button type="button" @click="tutup()" class="w-1/2 rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-500 hover:border-red-200 hover:bg-red-50 hover:text-red-500 sm:w-auto"><i class="fa-solid fa-xmark mr-1.5"></i>Batal</button>
+        <button type="submit" :disabled="kirim" class="inline-flex w-1/2 items-center justify-center rounded-xl bg-gradient-to-r from-emerald-800 to-emerald-700 px-4 py-2 text-xs font-semibold text-white shadow-md shadow-emerald-900/20 hover:from-emerald-700 hover:to-emerald-600 disabled:opacity-60 sm:w-auto"><i class="fa-solid mr-2 text-emerald-300" :class="kirim ? 'fa-spinner fa-spin' : 'fa-check'"></i>Simpan</button>
+      </div>
+    </form>
+  </div>
+</div>
+{{template "bottom" .}}
+
+{{define "kt_data"}}data-kode="{{.P.Kode}}" data-nama="{{.P.Nama}}" data-mod="{{.P.Modalitas}}" data-ae="{{.P.StationAE}}" data-tt="{{.P.TemplateTemuan}}" data-tk="{{.P.TemplateKesan}}" data-pakai="{{.Pakai.Jumlah}}"{{end}}
+
+{{define "kt_nama"}}
+<div class="min-w-0">
+  <p class="truncate text-sm font-semibold {{if .Nonaktif}}text-gray-500{{else}}text-gray-900{{end}}">{{.Nama}}</p>
+  <p class="truncate font-mono text-[11px] text-gray-500">{{.Kode}}</p>
+</div>
+{{end}}
+
+{{define "kt_modal"}}<span class="inline-flex items-center rounded-md bg-emerald-100 px-2 py-0.5 font-mono text-[11px] font-bold text-emerald-800">{{.}}</span>{{end}}
+
+{{define "kt_aksi"}}
+<button type="button" @click="ubah($el)" title="Ubah" aria-label="Ubah {{.P.Nama}}" class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-primary hover:bg-emerald-50"><i class="fa-solid fa-pen-to-square"></i></button>
+{{if .P.Nonaktif}}
+<button type="button" @click="status($el, true)" title="Aktifkan" aria-label="Aktifkan {{.P.Nama}}" class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-emerald-600 hover:bg-emerald-50"><i class="fa-solid fa-circle-check"></i></button>
+{{else}}
+<button type="button" @click="status($el, false)" title="Nonaktifkan" aria-label="Nonaktifkan {{.P.Nama}}" class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100"><i class="fa-solid fa-ban"></i></button>
+{{end}}
+{{if not .Pakai.Jumlah}}
+<button type="button" @click="hapus($el)" title="Hapus" aria-label="Hapus {{.P.Nama}}" class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-red-500 hover:bg-red-50"><i class="fa-solid fa-trash-can"></i></button>
+{{end}}
+{{end}}

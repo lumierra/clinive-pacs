@@ -103,7 +103,7 @@ func HashLaporan(o *store.Order, e *store.Ekspertise) string {
 }
 
 func (c *Core) enqueueReport(ctx context.Context, tx pgx.Tx, o *store.Order, e *store.Ekspertise) error {
-	if c.Cfg.WebhookURL == "" {
+	if c.WebhookURL(ctx) == "" {
 		return nil
 	}
 	ttl := 30 * 24 * time.Hour
