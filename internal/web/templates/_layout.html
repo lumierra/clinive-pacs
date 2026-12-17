@@ -39,6 +39,7 @@
         </div>
 
         <div class="col-start-2 flex items-center justify-end gap-1 sm:gap-2 md:col-start-3">
+          <a href="/panduan" title="Panduan" aria-label="Panduan" class="flex h-9 w-9 items-center justify-center rounded-full sm:h-10 sm:w-10 {{if eq .Aktif "panduan"}}bg-secondary text-white{{else}}text-primary hover:bg-gray-50{{end}}"><i class="fa-solid fa-circle-question"></i></a>
           {{template "status_dicom" .}}
           {{template "profil" .}}
           <button type="button" @click="menuHp=true" aria-label="Buka menu"
@@ -157,6 +158,7 @@
       <p class="mt-1 truncate text-xs font-medium text-primary"><i class="fa-solid fa-hospital mr-1"></i>{{.Cfg.RSNama}}</p>
     </div>
     <button type="button" @click="buka=false; $dispatch('buka-password')" class="flex w-full items-center gap-2 px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-50"><i class="fa-solid fa-key w-4 text-center text-primary"></i> Ubah Password</button>
+    <a href="/panduan" class="flex w-full items-center gap-2 px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-50"><i class="fa-solid fa-book-open w-4 text-center text-primary"></i> Panduan</a>
     <button type="button" @click="buka=false; $dispatch('buka-tampilan')" class="flex w-full items-center gap-2 px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-50"><i class="fa-solid fa-sliders w-4 text-center text-primary"></i> Pengaturan Tampilan</button>
     <form method="post" action="/logout" class="mt-1 border-t border-gray-100 pt-1"><input type="hidden" name="csrf" value="{{.CSRF}}">
       <button type="submit" class="flex w-full items-center gap-2 px-4 py-2 text-left text-sm text-red-600 hover:bg-red-50"><i class="fa-solid fa-right-from-bracket w-4 text-center"></i> Keluar</button>

@@ -63,3 +63,19 @@ html[data-lebar="penuh"] .wadah { max-width: none; }
 .label-apung input { padding-top: 1.15rem; padding-bottom: .45rem; }
 .label-apung label { position: absolute; left: .95rem; top: .8rem; font-size: .875rem; color: #9ca3af; pointer-events: none; transition: all .2s ease; }
 .label-apung input:focus + label, .label-apung input:not(:placeholder-shown) + label { top: .3rem; font-size: .68rem; color: #104837; font-weight: 600; }
+
+/* Panduan */
+.pd-bagian { padding: 1rem; border-top: 1px solid #f3f4f6; font-size: .875rem; line-height: 1.6; color: #374151; }
+.pd-bagian:first-of-type { border-top: 0; }
+@media (min-width: 640px) { .pd-bagian { padding: 1.25rem 1.5rem; } }
+.pd-h3 { margin-bottom: .5rem; font-size: 1rem; font-weight: 700; color: #111827; }
+.pd-langkah { margin: .5rem 0; padding-left: 1.35rem; list-style: decimal; }
+.pd-langkah > li { margin: .25rem 0; padding-left: .25rem; }
+.pd-langkah > li::marker { font-weight: 700; color: var(--color-primary, #104837); }
+@media print {
+  #topbar, #sidebar, footer, #toast-container { display: none !important; }
+  html[data-menu="samping"] body { padding-left: 0 !important; }
+  body { background: #fff !important; }
+  [data-bab] { break-inside: auto; box-shadow: none !important; }
+  .pd-bagian { break-inside: avoid; }
+}

@@ -1,0 +1,749 @@
+{{template "top" .}}
+<div x-data="halPanduan">
+  <div class="mb-4 flex flex-col items-start justify-between gap-3 sm:mb-6 sm:flex-row sm:items-center lg:mb-4">
+    {{template "pagehead" (dict "ikon" "fa-book-open" "judul" "Panduan" "sub" (printf "Cara memakai Bridge Radiologi · ditampilkan untuk peran %s" (rolenama .Role)))}}
+    <button type="button" onclick="window.print()" class="inline-flex items-center justify-center whitespace-nowrap rounded-lg border border-gray-300 bg-white px-3 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50 print:hidden sm:px-4">
+      <i class="fa-solid fa-print mr-1.5 text-primary"></i>Cetak / simpan PDF
+    </button>
+  </div>
+
+  <div class="grid gap-4 lg:grid-cols-[17rem_minmax(0,1fr)] lg:items-start">
+    {{/* Daftar isi */}}
+    <nav class="rounded-lg border border-gray-200 bg-white p-3 shadow-sm print:hidden lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto" aria-label="Daftar isi panduan">
+      <label for="pd-cari" class="sr-only">Cari di panduan</label>
+      <div class="relative">
+        <i class="fa-solid fa-magnifying-glass pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-gray-400"></i>
+        <input id="pd-cari" type="search" x-model="q" @input.debounce.200ms="cari()" placeholder="Cari, mis. password"
+          class="w-full rounded-lg border border-gray-300 py-2 pl-8 pr-3 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary">
+      </div>
+      <p x-show="q.trim()" x-cloak class="mt-2 px-1 text-[11px] text-gray-500" x-text="jumlah ? jumlah + ' bagian cocok' : 'Tidak ada yang cocok'"></p>
+      <button type="button" @click="toc=!toc" :aria-expanded="toc" class="mt-2 flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-xs font-semibold text-gray-600 hover:bg-gray-50 lg:hidden">
+        <span><i class="fa-solid fa-list mr-1.5 text-primary"></i>Daftar isi</span><i class="fa-solid fa-chevron-down text-[10px] transition-transform" :class="toc && 'rotate-180'"></i></button>
+      <ol class="mt-3 hidden space-y-1 lg:block" :class="toc && '!block'" @click="if ($event.target.closest('a')) toc=false">
+        {{range .Bab}}
+        <li>
+          {{if .Siap}}
+          <a href="#bab-{{.Key}}" class="flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm font-semibold text-gray-800 hover:bg-gray-50 hover:text-primary">
+            <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-primary text-[11px] font-bold text-secondary">{{.Huruf}}</span>{{.Judul}}</a>
+          <ol class="mb-1 ml-[2.6rem] space-y-0.5 border-l border-gray-100 pl-2">
+            {{range .Bagian}}<li><a href="#{{.ID}}" class="block rounded px-1.5 py-0.5 text-xs text-gray-600 hover:bg-gray-50 hover:text-primary">{{.Judul}}</a></li>{{end}}
+          </ol>
+          {{else}}
+          <span class="flex cursor-not-allowed items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm text-gray-400" title="Segera ditulis">
+            <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-gray-100 text-[11px] font-bold text-gray-400">{{.Huruf}}</span>
+            <span class="min-w-0 flex-1 truncate">{{.Judul}}</span>
+            <span class="rounded-full bg-gray-100 px-1.5 py-px text-[9px] font-bold uppercase tracking-wide text-gray-400">segera</span></span>
+          {{end}}
+        </li>
+        {{end}}
+      </ol>
+    </nav>
+
+    {{/* Isi */}}
+    <div class="min-w-0 space-y-4" id="pd-isi">
+      <p x-show="q.trim() && !jumlah" x-cloak class="rounded-lg border border-dashed border-gray-300 bg-white px-4 py-8 text-center text-sm text-gray-500">
+        Tidak ada bagian panduan yang memuat “<span x-text="q"></span>”.</p>
+
+      {{if .Siap.a}}
+      <section id="bab-a" data-bab class="scroll-mt-24 rounded-lg border border-gray-200 bg-white shadow-sm">
+        {{template "pd_judulbab" (dict "huruf" "A" "judul" "Mengenal aplikasi" "sub" "Untuk semua pengguna. Baca bab ini dulu sebelum bab lain.")}}
+
+        <article id="a1" data-bagian class="pd-bagian scroll-mt-24">
+          <h3 class="pd-h3">A1. Apa itu Bridge Radiologi</h3>
+          <p>Bridge Radiologi adalah <b>penghubung</b> antara SIMRS/RME rumah sakit dan alat radiologi (rontgen, CT, dan lain-lain). Petugas tidak perlu mengetik ulang data pasien di alat, dan hasil bacaan dokter kembali ke SIMRS secara otomatis.</p>
+
+          <ol class="my-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-3" aria-label="Alur kerja">
+            {{template "pd_alur" (dict "no" "1" "ikon" "fa-hospital-user" "judul" "Dokter membuat order" "isi" "Di SIMRS/RME, mis. Thorax PA. SIMRS mengirim order ke bridge.")}}
+            {{template "pd_alur" (dict "no" "2" "ikon" "fa-list-check" "judul" "Bridge menyiapkan worklist" "isi" "Order diberi nomor accession dan masuk daftar pasien (worklist) alat.")}}
+            {{template "pd_alur" (dict "no" "3" "ikon" "fa-x-ray" "judul" "Radiografer memfoto" "isi" "Pasien dipilih dari daftar di konsol alat, lalu difoto.")}}
+            {{template "pd_alur" (dict "no" "4" "ikon" "fa-images" "judul" "Gambar masuk ke bridge" "isi" "Gambar dicocokkan otomatis ke ordernya. Yang tidak cocok masuk Gambar Nyasar.")}}
+            {{template "pd_alur" (dict "no" "5" "ikon" "fa-user-doctor" "judul" "Dokter radiologi membaca" "isi" "Ekspertise ditulis di menu Baca, lalu difinalkan.")}}
+            {{template "pd_alur" (dict "no" "6" "ikon" "fa-paper-plane" "judul" "Hasil kembali ke SIMRS" "isi" "Hasil dan link gambar dikirim ke SIMRS. Gambar juga bisa diteruskan ke SATUSEHAT.")}}
+          </ol>
+
+          <p class="mb-2 font-semibold text-gray-800">Menu yang dipakai tiap peran</p>
+          <div class="overflow-x-auto">
+            <table class="w-full min-w-[34rem] text-left text-xs">
+              <thead><tr class="border-b border-gray-200 text-[11px] uppercase tracking-wide text-gray-500">
+                <th class="py-2 pr-3 font-semibold">Menu</th><th class="py-2 pr-3 font-semibold">Gunanya</th>
+                <th class="py-2 pr-2 text-center font-semibold">Radiografer</th><th class="py-2 pr-2 text-center font-semibold">Dokter</th><th class="py-2 text-center font-semibold">Admin</th></tr></thead>
+              <tbody class="divide-y divide-gray-100">
+                {{template "pd_menu" (dict "ikon" "fa-chart-pie" "nama" "Dashboard" "isi" "Rekap pelayanan hari ini, 7 hari, atau bulan ini" "r" 1 "d" 1)}}
+                {{template "pd_menu" (dict "ikon" "fa-clipboard-list" "nama" "Order" "isi" "Daftar order dari SIMRS dan statusnya; order manual" "r" 1 "d" 1)}}
+                {{template "pd_menu" (dict "ikon" "fa-user-doctor" "nama" "Baca" "isi" "Antrian ekspertise dan menulis hasil" "r" 0 "d" 1)}}
+                {{template "pd_menu" (dict "ikon" "fa-compass" "nama" "Gambar Nyasar" "isi" "Gambar yang belum cocok dengan order" "r" 1 "d" 1)}}
+                {{template "pd_menu" (dict "ikon" "fa-x-ray" "nama" "Perangkat" "isi" "Alat yang terhubung dan tes koneksi" "r" 1 "d" 1)}}
+                {{template "pd_menu" (dict "ikon" "fa-clock-rotate-left" "nama" "Log & Kirim" "isi" "Kiriman ke SIMRS dan SATUSEHAT, audit" "r" 1 "d" 1)}}
+                {{template "pd_menu" (dict "ikon" "fa-file-excel" "nama" "Laporan" "isi" "Tarik data ke Excel/CSV" "r" 1 "d" 1)}}
+                {{template "pd_menu" (dict "ikon" "fa-users-gear" "nama" "Pengguna" "isi" "Kelola akun dan hak akses" "r" 0 "d" 0)}}
+                {{template "pd_menu" (dict "ikon" "fa-sliders" "nama" "Pengaturan" "isi" "API SIMRS, katalog, worklist, pencocokan, DICOM" "r" 0 "d" 0)}}
+              </tbody>
+            </table>
+          </div>
+          <p class="mt-2 text-xs text-gray-500">Dokter umumnya memakai menu Baca. Menu lain tetap bisa dibuka untuk melihat data. Pengguna dan Pengaturan hanya muncul untuk Admin.</p>
+        </article>
+
+        <article id="a2" data-bagian class="pd-bagian scroll-mt-24">
+          <h3 class="pd-h3">A2. Masuk, ganti password, dan keluar</h3>
+          <p class="font-semibold text-gray-800">Masuk (login)</p>
+          <ol class="pd-langkah">
+            <li>Buka alamat aplikasi di browser:<div class="mt-1 max-w-sm">{{template "salin" .Cfg.PublicURL}}</div></li>
+            <li>Isi <b>username</b> dan <b>password</b> yang diberikan admin radiologi.</li>
+            <li>Setelah masuk, halaman pertama adalah <b>Dashboard</b>.</li>
+          </ol>
+          {{template "pd_catatan" (dict "warna" "amber" "isi" "Salah password berkali-kali membuat login dikunci sementara selama 10 menit. Akun yang dinonaktifkan admin tidak bisa masuk sama sekali; hubungi admin radiologi.")}}
+
+          <p class="mt-4 font-semibold text-gray-800">Ganti password</p>
+          <ol class="pd-langkah">
+            <li>Klik <b>foto profil</b> di kanan atas.</li>
+            <li>Pilih <b><i class="fa-solid fa-key text-primary"></i> Ubah Password</b>.</li>
+            <li>Isi password lama, lalu password baru dua kali, kemudian simpan.</li>
+          </ol>
+          <p class="text-xs text-gray-500">Gantilah password yang diberikan admin saat pertama kali masuk. Jangan memakai akun orang lain: setiap tindakan tercatat atas nama akun yang login.</p>
+
+          <p class="mt-4 font-semibold text-gray-800">Mengatur tampilan</p>
+          <p>Di menu profil yang sama ada <b><i class="fa-solid fa-sliders text-primary"></i> Pengaturan Tampilan</b>: warna tema, posisi menu (di atas atau di samping), ukuran huruf, dan lebar halaman. Pengaturan ini hanya berlaku untuk akun Anda.</p>
+
+          <p class="mt-4 font-semibold text-gray-800">Keluar</p>
+          <p>Klik foto profil, lalu <b class="text-red-600"><i class="fa-solid fa-right-from-bracket"></i> Keluar</b>. Selalu keluar bila memakai komputer bersama.</p>
+        </article>
+
+        <article id="a3" data-bagian class="pd-bagian scroll-mt-24">
+          <h3 class="pd-h3">A3. Arti status order</h3>
+          <p>Setiap order berjalan melewati status berikut. Status berubah sendiri; petugas tidak perlu mengubahnya.</p>
+          <div class="mt-3 divide-y divide-gray-100 rounded-lg border border-gray-200">
+            {{template "pd_status" (dict "s" "MENUNGGU" "isi" "Order sudah diterima dari SIMRS dan sudah ada di daftar pasien alat. Menunggu pasien difoto.")}}
+            {{template "pd_status" (dict "s" "DIFOTO" "isi" "Alat melaporkan pemeriksaan sudah dimulai (bila alat mendukung laporan MPPS). Tidak semua alat mengirim status ini.")}}
+            {{template "pd_status" (dict "s" "SELESAI" "isi" "Gambar sudah masuk ke bridge dan cocok dengan order ini. Siap dibaca dokter.")}}
+            {{template "pd_status" (dict "s" "DIBATALKAN" "isi" "Order dibatalkan dari SIMRS atau oleh petugas. Hilang dari daftar pasien alat.")}}
+          </div>
+
+          <p class="mt-4 font-semibold text-gray-800">Status lain yang sering terlihat</p>
+          <dl class="mt-2 grid gap-2 text-xs sm:grid-cols-2">
+            <div class="rounded-lg bg-gray-50 p-3"><dt class="font-semibold text-gray-800"><i class="fa-solid fa-compass mr-1 text-primary"></i>Gambar Nyasar</dt>
+              <dd class="mt-1 text-gray-600">Gambar masuk tetapi tidak bisa dipastikan milik order mana. Perlu dipilihkan ordernya oleh petugas.</dd></div>
+            <div class="rounded-lg bg-gray-50 p-3"><dt class="font-semibold text-gray-800"><i class="fa-solid fa-file-pen mr-1 text-primary"></i>Draft / Final</dt>
+              <dd class="mt-1 text-gray-600">Status ekspertise dokter. <b>Draft</b> belum dikirim ke SIMRS; <b>Final</b> sudah ditandatangani dan dikirim.</dd></div>
+            <div class="rounded-lg bg-gray-50 p-3 sm:col-span-2"><dt class="font-semibold text-gray-800"><i class="fa-solid fa-paper-plane mr-1 text-primary"></i>Kiriman ke SIMRS / SATUSEHAT</dt>
+              <dd class="mt-1 flex flex-wrap items-center gap-1.5 text-gray-600">{{template "fwdbadge" "ANTRE"}} sedang menunggu giliran, {{template "fwdbadge" "TERKIRIM"}} sudah diterima, {{template "fwdbadge" "GAGAL"}} gagal dan akan dicoba ulang; bisa juga dikirim ulang manual dari menu Log &amp; Kirim.</dd></div>
+          </dl>
+        </article>
+
+        <article id="a4" data-bagian class="pd-bagian scroll-mt-24">
+          <h3 class="pd-h3">A4. Membaca Dashboard</h3>
+          <p>Dashboard adalah halaman pertama setelah login. Pilih periode di kanan atas: <b>Hari ini</b>, <b>7 hari</b>, atau <b>Bulan ini</b>.</p>
+          <dl class="mt-3 space-y-2 text-xs">
+            {{template "pd_def" (dict "ikon" "fa-inbox" "judul" "Order masuk, Selesai difoto, Sudah dibaca dokter" "isi" "Jumlah order pada periode yang dipilih, menurut tahapannya.")}}
+            {{template "pd_def" (dict "ikon" "fa-hourglass-half" "judul" "Menunggu dibaca (semua)" "isi" "Gambar yang belum dibaca dokter, tanpa batas periode. Angka ini sebaiknya mendekati nol di akhir hari. Klik kartunya untuk membuka antrian baca.")}}
+            {{template "pd_def" (dict "ikon" "fa-stopwatch" "judul" "Waktu tunggu hasil dan Hasil ≤ 3 jam" "isi" "Dihitung dari pasien mulai difoto sampai ekspertise final. Hijau = memenuhi target 3 jam untuk foto thorax, merah = belum. Definisi ini masih usulan (belum dikonfirmasi unit/Komite Mutu). Klik kotaknya untuk membuka laporan SPM.")}}
+            {{template "pd_def" (dict "ikon" "fa-triangle-exclamation" "judul" "Perlu perhatian" "isi" "Jumlah Gambar Nyasar dan kiriman ke SIMRS yang gagal. Klik untuk langsung menuju halamannya.")}}
+            {{template "pd_def" (dict "ikon" "fa-chart-column" "judul" "Grafik 14 hari, per modalitas, pemeriksaan terbanyak" "isi" "Gambaran beban kerja. Tautan Semua di kotak Pemeriksaan terbanyak membuka laporan per pemeriksaan.")}}
+            {{template "pd_def" (dict "ikon" "fa-list-ol" "judul" "Antrian baca terlama" "isi" "Gambar yang paling lama menunggu dibaca. Yang lewat 3 jam ditandai merah; klik untuk langsung membuka halaman baca.")}}
+          </dl>
+          {{template "pd_catatan" (dict "warna" "sky" "isi" "Ikon server di kanan atas menunjukkan status layanan DICOM: titik hijau berarti penerima gambar, worklist, dan MPPS berjalan; merah berarti ada yang mati (lapor ke admin). Klik ikonnya untuk detail.")}}
+          {{template "pd_buka" (dict "url" "/" "label" "Buka Dashboard")}}
+        </article>
+      </section>
+      {{end}}
+
+      {{if .Siap.b}}
+      <section id="bab-b" data-bab class="scroll-mt-24 rounded-lg border border-gray-200 bg-white shadow-sm">
+        {{template "pd_judulbab" (dict "huruf" "B" "judul" "Radiografer" "sub" "Pekerjaan harian di ruang radiologi: dari order masuk sampai gambar terkirim.")}}
+
+        <article id="b1" data-bagian class="pd-bagian scroll-mt-24">
+          <h3 class="pd-h3">B1. Melihat order masuk</h3>
+          <p>Order dari SIMRS masuk sendiri ke menu <b>Order</b>; tidak perlu diketik ulang.</p>
+          <ol class="pd-langkah">
+            <li>Buka menu <b>Order</b>. Yang tampil adalah order hari ini. Pindah hari dengan tombol panah kiri/kanan di sebelah tanggal.</li>
+            <li>Cari pasien di kotak <b>Cari No RM, nama, accession</b>, atau saring dengan <b>Semua status</b> (mis. hanya Menunggu).</li>
+            <li>Kartu di atas menunjukkan jumlah <b>Menunggu / sedang difoto</b>, <b>Selesai hari ini</b>, <b>Gambar nyasar</b>, dan <b>Kirim SIMRS gagal</b>.</li>
+            <li>Klik <b>Detail</b> untuk melihat data lengkap order, riwayat langkahnya, dan gambar.</li>
+          </ol>
+          {{template "pd_buka" (dict "url" "/order" "label" "Buka Order")}}
+        </article>
+
+        <article id="b2" data-bagian class="pd-bagian scroll-mt-24">
+          <h3 class="pd-h3">B2. Order manual (SIMRS gangguan)</h3>
+          <p>Normalnya order datang otomatis dari SIMRS. Order manual hanya dipakai bila SIMRS sedang gangguan atau pasien darurat belum sempat dibuatkan order.</p>
+          <ol class="pd-langkah">
+            <li>Di menu Order, klik <b>Tambah Order Manual</b>.</li>
+            <li>Isi <b>No RM</b> dan <b>Nama pasien</b> (wajib), lalu jenis kelamin, tanggal lahir, No Registrasi, dokter pengirim, dan <b>Pemeriksaan</b>.</li>
+            <li>Klik <b>Simpan</b>. Order langsung masuk daftar pasien (worklist) alat.</li>
+          </ol>
+          {{template "pd_catatan" (dict "warna" "amber" "isi" "Pastikan No RM sama persis dengan No RM di SIMRS. No RM yang salah membuat gambar susah dicocokkan dan hasil tidak sampai ke rekam medis pasien.")}}
+        </article>
+
+        <article id="b3" data-bagian class="pd-bagian scroll-mt-24">
+          <h3 class="pd-h3">B3. Memfoto pasien dari worklist</h3>
+          <ol class="pd-langkah">
+            <li>Di konsol alat, buka <b>daftar pasien / worklist</b> dan tekan <b>refresh</b>.</li>
+            <li><b>Pilih pasien dari daftar</b>, jangan mengetik data pasien sendiri. Dengan memilih dari daftar, nomor pemeriksaan di gambar sama dengan order, sehingga gambar otomatis masuk ke order yang benar.</li>
+            <li>Cocokkan identitas pasien (nama, tanggal lahir, No RM) sebelum eksposi.</li>
+            <li>Foto seperti biasa, lalu kirim/tutup pemeriksaan di konsol.</li>
+          </ol>
+          {{template "pd_catatan" (dict "warna" "sky" "isi" "Bila pasien tidak muncul di daftar alat: cek di menu Order bahwa ordernya ada dan statusnya Menunggu, lalu refresh lagi di alat. Bila tetap tidak muncul, lapor admin (lihat Bab G5).")}}
+        </article>
+
+        <article id="b4" data-bagian class="pd-bagian scroll-mt-24">
+          <h3 class="pd-h3">B4. Memastikan gambar masuk</h3>
+          <ol class="pd-langkah">
+            <li>Setelah dikirim dari alat, tunggu sekitar setengah menit; bridge menunggu sampai semua gambar satu pemeriksaan selesai dikirim.</li>
+            <li>Status order berubah menjadi {{template "badge" "SELESAI"}}. Di halaman Detail, langkah <b>Gambar diterima</b> tercentang dan gambar terlihat.</li>
+            <li>Klik <b>Buka Viewer</b> bila perlu memeriksa kualitas gambar.</li>
+          </ol>
+          <p class="text-xs text-gray-500">Order yang sudah Selesai langsung masuk antrian baca dokter.</p>
+        </article>
+
+        <article id="b5" data-bagian class="pd-bagian scroll-mt-24">
+          <h3 class="pd-h3">B5. Menangani Gambar Nyasar</h3>
+          <p>Gambar Nyasar adalah gambar yang masuk tetapi tidak bisa dipastikan milik order mana, mis. karena data pasien diketik manual di alat, atau pasien punya dua order di hari yang sama.</p>
+          <ol class="pd-langkah">
+            <li>Buka menu <b>Gambar Nyasar</b>. Setiap gambar menampilkan No RM, nama, dan accession yang tertulis di gambar, serta <b>alasan</b> kenapa tidak dicocokkan.</li>
+            <li>Klik <b>Cocokkan ke order…</b>, lalu cari order yang benar (No RM / nama / accession).</li>
+            <li>Periksa identitas pasien dengan teliti, lalu klik <b>Pilih</b>. Gambar pindah ke order itu dan order menjadi Selesai.</li>
+          </ol>
+          {{template "pd_catatan" (dict "warna" "amber" "isi" "Salah memilih order berarti gambar pasien tercatat di rekam medis pasien lain. Bila ragu, tanya dulu ke petugas yang memfoto. Bila order belum ada, buat dulu ordernya; gambar yang sesuai sering langsung dicocokkan otomatis saat order masuk.")}}
+          {{template "pd_buka" (dict "url" "/nyasar" "label" "Buka Gambar Nyasar")}}
+        </article>
+
+        <article id="b6" data-bagian class="pd-bagian scroll-mt-24">
+          <h3 class="pd-h3">B6. Membatalkan order</h3>
+          <ol class="pd-langkah">
+            <li>Buka <b>Detail</b> order, lalu klik <b>Batalkan order</b> dan konfirmasi.</li>
+            <li>Order hilang dari daftar pasien alat dan statusnya menjadi {{template "badge" "DIBATALKAN"}}.</li>
+          </ol>
+          <p class="text-xs text-gray-500">Pembatalan hanya bisa selama status masih <b>Menunggu</b>. Order yang sudah difoto atau selesai tidak bisa dibatalkan. Sebaiknya pembatalan dilakukan dari SIMRS, supaya data di kedua sistem sama.</p>
+        </article>
+
+        <article id="b7" data-bagian class="pd-bagian scroll-mt-24">
+          <h3 class="pd-h3">B7. Unduh gambar dan CD/USB pasien</h3>
+          <p>Di halaman Detail order yang sudah punya gambar:</p>
+          <dl class="mt-2 space-y-2 text-xs">
+            {{template "pd_def" (dict "ikon" "fa-download" "judul" "Unduh untuk USB (ZIP)" "isi" "Untuk pasien yang membawa flashdisk. Ekstrak isi ZIP ke flashdisk.")}}
+            {{template "pd_def" (dict "ikon" "fa-compact-disc" "judul" "Unduh image CD (ISO)" "isi" "Untuk dibakar ke CD dengan aplikasi pembakar CD (pilih menulis image/ISO).")}}
+            {{template "pd_def" (dict "ikon" "fa-file-zipper" "judul" "Unduh DICOM (ZIP)" "isi" "File DICOM asli, untuk dikirim ke rumah sakit lain atau dokter yang meminta file asli.")}}
+          </dl>
+          <p class="mt-2 text-xs text-gray-500">Isi CD/USB: DICOMDIR (bisa dibuka software dokter mana pun), gambar JPG, dan halaman LIHAT-HASIL.html yang bisa dibuka di browser.</p>
+        </article>
+
+        <article id="b8" data-bagian class="pd-bagian scroll-mt-24">
+          <h3 class="pd-h3">B8. Mengecek alat di menu Perangkat</h3>
+          <p>Menu <b>Perangkat</b> menunjukkan kapan terakhir setiap alat mengirim gambar atau mengambil worklist. Bila ada kotak merah <b>ditolak</b>, ada alat yang sambungannya bermasalah: laporkan ke admin.</p>
+          <p class="mt-2">Untuk mengetes sambungan, klik <b>Kirim C-ECHO</b> pada alat yang punya IP dan port. Hasil berhasil berarti jaringan dari bridge ke alat baik.</p>
+          {{template "pd_buka" (dict "url" "/perangkat" "label" "Buka Perangkat")}}
+        </article>
+      </section>
+      {{end}}
+
+      {{if .Siap.c}}
+      <section id="bab-c" data-bab class="scroll-mt-24 rounded-lg border border-gray-200 bg-white shadow-sm">
+        {{template "pd_judulbab" (dict "huruf" "C" "judul" "Dokter radiologi" "sub" "Membaca gambar, menulis ekspertise, dan mengirim hasil ke SIMRS.")}}
+
+        <article id="c1" data-bagian class="pd-bagian scroll-mt-24">
+          <h3 class="pd-h3">C1. Antrian baca</h3>
+          <ol class="pd-langkah">
+            <li>Buka menu <b>Baca</b>. Tab <b>Belum final</b> berisi pemeriksaan yang gambarnya sudah masuk tetapi belum dibaca; tab <b>Sudah final</b> berisi yang sudah selesai.</li>
+            <li>Daftar diperbarui sendiri tiap 15 detik. Yang paling lama menunggu ada di atas.</li>
+            <li>Klik <b>Baca</b> pada pasien untuk mulai membaca (pada tab Sudah final tombolnya <b>Lihat</b>).</li>
+          </ol>
+          {{template "pd_buka" (dict "url" "/baca" "label" "Buka Antrian Baca")}}
+        </article>
+
+        <article id="c2" data-bagian class="pd-bagian scroll-mt-24">
+          <h3 class="pd-h3">C2. Melihat gambar di viewer</h3>
+          <p>Di halaman ekspertise ada pratinjau gambar. <b>Klik gambar</b> atau tombol <b>Buka Viewer</b> untuk membuka viewer diagnostik (zoom, atur kontras/window, ukur jarak) di tab baru.</p>
+          <p class="mt-2 text-xs text-gray-500">Gunakan monitor yang layak untuk diagnosis. Gambar kecil di halaman ekspertise hanya pratinjau.</p>
+        </article>
+
+        <article id="c3" data-bagian class="pd-bagian scroll-mt-24">
+          <h3 class="pd-h3">C3. Menulis ekspertise</h3>
+          <ol class="pd-langkah">
+            <li>Klik <b>Template normal</b> bila pemeriksaan ini punya template; isinya mengisi Temuan dan Kesan, tinggal disesuaikan.</li>
+            <li>Isi <b>Temuan</b>, <b>Kesan</b> (wajib), dan <b>Saran</b> bila perlu.</li>
+            <li>Klik <b>Simpan draft</b> bila belum selesai. Draft belum dikirim ke SIMRS dan bisa dilanjutkan nanti; <b>Hapus draft</b> untuk mengosongkan.</li>
+          </ol>
+          <p class="text-xs text-gray-500">Ekspertise baru bisa diisi setelah gambar masuk. Hanya akun berperan Dokter Radiologi yang bisa mengisi.</p>
+        </article>
+
+        <article id="c4" data-bagian class="pd-bagian scroll-mt-24">
+          <h3 class="pd-h3">C4. Finalkan dan kirim</h3>
+          <ol class="pd-langkah">
+            <li>Periksa sekali lagi identitas pasien dan isi laporan.</li>
+            <li>Klik <b>Finalkan &amp; kirim</b> dan konfirmasi.</li>
+            <li>Laporan terkunci, ditandatangani atas nama dan <b>No SIP</b> akun yang menekan tombol, lalu dikirim ke SIMRS bersama link gambar.</li>
+          </ol>
+          {{template "pd_catatan" (dict "warna" "amber" "isi" "Jangan menekan Finalkan memakai akun dokter lain: nama dan SIP di laporan diambil dari akun yang login. Bila No SIP belum muncul di laporan, minta admin melengkapinya di menu Pengguna.")}}
+        </article>
+
+        <article id="c5" data-bagian class="pd-bagian scroll-mt-24">
+          <h3 class="pd-h3">C5. Addendum (koreksi setelah final)</h3>
+          <p>Laporan final tidak bisa diubah. Bila ada koreksi atau tambahan:</p>
+          <ol class="pd-langkah">
+            <li>Buka lagi pasien itu dari tab <b>Sudah final</b> di menu Baca (tombol <b>Lihat</b>).</li>
+            <li>Form baru tampil dengan keterangan bahwa isinya akan dikirim sebagai <b>addendum</b>. Tulis koreksinya.</li>
+            <li>Klik <b>Finalkan &amp; kirim</b>. Laporan lama tetap tersimpan; addendum dikirim ke SIMRS sebagai versi baru.</li>
+          </ol>
+        </article>
+
+        <article id="c6" data-bagian class="pd-bagian scroll-mt-24">
+          <h3 class="pd-h3">C6. Mencetak hasil dan QR verifikasi</h3>
+          <ol class="pd-langkah">
+            <li>Di halaman ekspertise, klik <b>Cetak</b>. Hasil terbuka dalam format kertas dengan kop rumah sakit.</li>
+            <li>Cetak dari browser, atau simpan sebagai PDF.</li>
+          </ol>
+          <p class="mt-2">Hasil final memuat <b>kode QR</b> “Pindai untuk cek keaslian”. Siapa pun yang memindai QR itu dibawa ke halaman verifikasi yang menampilkan identitas laporan, sehingga hasil palsu mudah dikenali. Hasil yang belum final dicetak dengan tanda <b>BELUM FINAL</b>.</p>
+        </article>
+      </section>
+      {{end}}
+
+      {{if .Siap.d}}
+      <section id="bab-d" data-bab class="scroll-mt-24 rounded-lg border border-gray-200 bg-white shadow-sm">
+        {{template "pd_judulbab" (dict "huruf" "D" "judul" "Laporan" "sub" "Untuk semua peran: menarik data pelayanan ke Excel atau CSV.")}}
+        <article id="d1" data-bagian class="pd-bagian scroll-mt-24">
+          <h3 class="pd-h3">D1. Lima jenis laporan</h3>
+          <dl class="mt-2 space-y-2 text-xs">
+            {{template "pd_def" (dict "ikon" "fa-list" "judul" "Rincian pemeriksaan" "isi" "Satu baris per order: pasien, pemeriksaan, jam foto, jam hasil, dokter pembaca, waktu tunggu, dan kesan. Bisa disaring per modalitas dan status (termasuk Belum dibaca).")}}
+            {{template "pd_def" (dict "ikon" "fa-calendar-days" "judul" "Rekap harian" "isi" "Jumlah order, selesai, dibaca, dan batal per tanggal.")}}
+            {{template "pd_def" (dict "ikon" "fa-x-ray" "judul" "Rekap per pemeriksaan" "isi" "Jumlah per jenis pemeriksaan dan modalitas.")}}
+            {{template "pd_def" (dict "ikon" "fa-user-doctor" "judul" "Rekap per dokter pembaca" "isi" "Jumlah laporan dan waktu baca tiap dokter.")}}
+            {{template "pd_def" (dict "ikon" "fa-stopwatch" "judul" "Waktu tunggu hasil (SPM)" "isi" "Indikator waktu tunggu hasil foto thorax ≤ 3 jam, dihitung dari mulai difoto sampai ekspertise final. Definisi ini usulan dan belum dikonfirmasi unit/Komite Mutu; cocokkan dulu sebelum dilaporkan.")}}
+          </dl>
+        </article>
+        <article id="d2" data-bagian class="pd-bagian scroll-mt-24">
+          <h3 class="pd-h3">D2. Menarik data ke Excel</h3>
+          <ol class="pd-langkah">
+            <li>Buka menu <b>Laporan</b> dan pilih <b>Jenis laporan</b>.</li>
+            <li>Pilih periode dengan tanggal <b>Dari</b> dan <b>Sampai</b>, atau tombol cepat <b>Hari ini</b>, <b>Bulan ini</b>, <b>Bulan lalu</b>, <b>Tahun ini</b> (maksimal 1 tahun).</li>
+            <li>Klik <b>Tampilkan</b> untuk melihat pratinjau di layar.</li>
+            <li>Klik <b>Unduh Excel</b> (.xlsx) atau <b>CSV</b> untuk data lengkapnya.</li>
+          </ol>
+          {{template "pd_catatan" (dict "warna" "amber" "isi" "File unduhan berisi data pasien. Simpan di komputer kantor, jangan disebar lewat grup chat. Setiap unduhan tercatat di audit atas nama akun yang login.")}}
+          {{template "pd_buka" (dict "url" "/laporan" "label" "Buka Laporan")}}
+        </article>
+      </section>
+      {{end}}
+
+      {{if .Siap.e}}
+      <section id="bab-e" data-bab class="scroll-mt-24 rounded-lg border border-gray-200 bg-white shadow-sm">
+        {{template "pd_judulbab" (dict "huruf" "E" "judul" "Pengguna dan pemantauan" "sub" "Khusus Admin: akun petugas dan pemantauan kiriman.")}}
+        <article id="e1" data-bagian class="pd-bagian scroll-mt-24">
+          <h3 class="pd-h3">E1. Mengelola akun pengguna</h3>
+          <p>Setiap petugas memakai akunnya sendiri, supaya setiap tindakan tercatat atas nama orangnya.</p>
+          <ol class="pd-langkah">
+            <li>Buka menu <b>Pengguna</b>, klik <b>Tambah Pengguna</b>.</li>
+            <li>Isi <b>Username</b>, <b>Nama lengkap</b>, dan <b>Peran</b> (Admin, Radiografer, Dokter radiologi). Untuk dokter, tulis nama lengkap dengan gelar dan isi <b>No SIP</b>; keduanya tampil di bawah tanda tangan laporan.</li>
+            <li>Isi password atau klik <b>Buat acak</b>, lalu <b>Simpan</b>. Sampaikan password langsung ke penggunanya dan minta segera diganti.</li>
+          </ol>
+          <dl class="mt-2 space-y-2 text-xs">
+            {{template "pd_def" (dict "ikon" "fa-key" "judul" "Reset Password" "isi" "Untuk petugas yang lupa password. Sesi login lamanya otomatis keluar dari semua perangkat.")}}
+            {{template "pd_def" (dict "ikon" "fa-user-slash" "judul" "Nonaktifkan" "isi" "Untuk petugas yang pindah atau berhenti. Akun tidak bisa login, tetapi riwayatnya tetap tersimpan.")}}
+            {{template "pd_def" (dict "ikon" "fa-trash" "judul" "Hapus" "isi" "Hanya untuk akun yang belum pernah dipakai. Dokter yang pernah menandatangani ekspertise tidak bisa dihapus, cukup dinonaktifkan.")}}
+          </dl>
+          <p class="mt-2 text-xs text-gray-500">Admin tidak bisa menurunkan peran, menonaktifkan, atau menghapus akunnya sendiri. Semua perubahan tercatat di audit.</p>
+          {{template "pd_buka" (dict "url" "/pengguna" "label" "Buka Pengguna")}}
+        </article>
+        <article id="e2" data-bagian class="pd-bagian scroll-mt-24">
+          <h3 class="pd-h3">E2. Log &amp; Kirim: kiriman SIMRS dan SATUSEHAT</h3>
+          <p>Menu <b>Log &amp; Kirim</b> berisi dua antrean: <b>Antrean kirim ke SIMRS</b> (webhook) dan <b>Antrean kirim ke SATUSEHAT</b> (DICOM Router, bila diaktifkan).</p>
+          <ol class="pd-langkah">
+            <li>Kiriman yang gagal dicoba ulang otomatis dengan jeda makin panjang, sampai sekitar 12 jam (30 percobaan). Setelah itu statusnya {{template "fwdbadge" "GAGAL"}} dan muncul di Dashboard.</li>
+            <li>Baca kolom <b>Error terakhir</b> untuk tahu penyebabnya (mis. server SIMRS mati, alamat salah).</li>
+            <li>Setelah penyebabnya diperbaiki, klik <b>Kirim ulang</b>.</li>
+          </ol>
+          {{template "pd_buka" (dict "url" "/log" "label" "Buka Log & Kirim")}}
+        </article>
+        <article id="e3" data-bagian class="pd-bagian scroll-mt-24">
+          <h3 class="pd-h3">E3. Log audit</h3>
+          <p>Di bagian bawah menu Log &amp; Kirim ada <b>Log audit</b> (200 terakhir): siapa melakukan apa dan kapan, mis. login, batal order, cocokkan gambar manual, finalkan ekspertise, ubah pengguna, ubah pengaturan, dan unduh laporan.</p>
+          <p class="mt-2 text-xs text-gray-500">Pakai log ini bila perlu menelusuri kejadian, mis. siapa yang memasangkan gambar ke order tertentu.</p>
+        </article>
+      </section>
+      {{end}}
+
+      {{if .Siap.f}}
+      <section id="bab-f" data-bab class="scroll-mt-24 rounded-lg border border-gray-200 bg-white shadow-sm">
+        {{template "pd_judulbab" (dict "huruf" "F" "judul" "Pengaturan" "sub" "Khusus Admin. Buka lewat menu Pengaturan; setiap bagian di bawah adalah satu tab.")}}
+
+        <article id="f1" data-bagian class="pd-bagian scroll-mt-24">
+          <h3 class="pd-h3">F1. Penyedia API (token SIMRS &amp; webhook)</h3>
+          <p><b>Kapan dipakai:</b> saat menyambungkan SIMRS/RME ke bridge, atau saat token perlu diganti.</p>
+          <p class="mt-3 font-semibold text-gray-800">Membuat token untuk SIMRS/RME</p>
+          <ol class="pd-langkah">
+            <li>Di kotak <b>Klien API</b>, klik <b>Tambah klien</b>.</li>
+            <li>Isi <b>Nama aplikasi</b> (mis. RME SIMRS RSUD) dan keterangan (mis. PIC tim IT). Nama ini tampil di Log API.</li>
+            <li>Klik <b>Simpan</b>. Token langsung muncul <b>satu kali saja</b>. Klik <b>Salin</b>, lalu <b>Sudah saya simpan</b>.</li>
+            <li>Berikan token itu ke tim SIMRS lewat jalur yang aman (jangan lewat grup chat umum). SIMRS mengirimnya di header <code class="font-mono text-xs">Authorization: Bearer &lt;token&gt;</code>.</li>
+          </ol>
+          {{template "pd_catatan" (dict "warna" "amber" "isi" "Token yang hilang tidak bisa dilihat lagi. Klik ikon Buat token baru pada klien itu: token lama langsung tidak berlaku, jadi segera kirim token baru ke tim SIMRS. Nonaktifkan klien bila aplikasinya tidak dipakai lagi.")}}
+          <p class="mt-3">Baris <b>Token bawaan (.env)</b> adalah token cadangan dari file server. Biarkan saja; untuk SIMRS sebaiknya memakai klien sendiri supaya terlihat jelas di log.</p>
+
+          <p class="mt-4 font-semibold text-gray-800">Webhook: hasil dikirim balik ke SIMRS</p>
+          <ol class="pd-langkah">
+            <li>Minta alamat penerima webhook ke tim SIMRS, lalu isi di <b>Alamat webhook SIMRS</b> dan klik <b>Simpan</b>.</li>
+            <li>Di <b>Secret tanda tangan</b>, klik <b>Lihat</b> lalu berikan secret ke tim SIMRS. SIMRS memakainya untuk memeriksa header <code class="font-mono text-xs">X-Bridge-Signature</code>, supaya yakin kiriman benar dari bridge.</li>
+            <li>Klik <b>Kirim tes</b>. Hasil 2xx (hijau) berarti SIMRS menerima. Merah/kuning berarti alamat salah, server SIMRS mati, atau SIMRS menolak; lihat rinciannya di Log API.</li>
+          </ol>
+          <p class="text-xs text-gray-500">Selama webhook belum diisi, hasil tidak dikirim otomatis; SIMRS masih bisa menanyakan hasil lewat API.</p>
+          {{template "pd_buka" (dict "url" "/pengaturan/api" "label" "Buka Penyedia API")}}
+        </article>
+
+        <article id="f2" data-bagian class="pd-bagian scroll-mt-24">
+          <h3 class="pd-h3">F2. Log API</h3>
+          <p><b>Kapan dipakai:</b> saat SIMRS bilang “order sudah dikirim” tetapi tidak muncul, atau hasil tidak sampai ke SIMRS.</p>
+          <ol class="pd-langkah">
+            <li>Pilih tanggal, <b>arah</b> (<i>Masuk</i> = SIMRS → bridge, <i>Keluar</i> = bridge → SIMRS), dan <b>hasil</b> (Berhasil/Gagal). Bisa juga cari nomor accession.</li>
+            <li>Klik <b>Terapkan</b>, lalu klik satu baris untuk melihat isi data yang dikirim dan jawaban yang diterima.</li>
+          </ol>
+          <dl class="mt-2 space-y-2 text-xs">
+            {{template "pd_def" (dict "ikon" "fa-lock" "judul" "(token tidak sah)" "isi" "Ada aplikasi yang memanggil API dengan token salah atau sudah dicabut. Cocokkan token di SIMRS dengan Penyedia API.")}}
+            {{template "pd_def" (dict "ikon" "fa-circle-xmark" "judul" "Status 422" "isi" "Data order dari SIMRS tidak lengkap atau kode pemeriksaan tidak ada di Katalog. Pesan penyebabnya ada di isi jawaban.")}}
+          </dl>
+          <p class="mt-2 text-xs text-gray-500">Log disimpan 90 hari. Token tidak pernah ikut tercatat.</p>
+          {{template "pd_buka" (dict "url" "/pengaturan/log" "label" "Buka Log API")}}
+        </article>
+
+        <article id="f3" data-bagian class="pd-bagian scroll-mt-24">
+          <h3 class="pd-h3">F3. Katalog Pemeriksaan</h3>
+          <p><b>Kapan dipakai:</b> sebelum SIMRS mulai mengirim order, dan setiap ada jenis pemeriksaan baru. Order dengan kode yang tidak ada di katalog <b>ditolak</b>.</p>
+          <ol class="pd-langkah">
+            <li>Klik <b>Tambah pemeriksaan</b>.</li>
+            <li><b>Kode dari SIMRS</b>: harus sama persis dengan kode di SIMRS (mis. THORAX_PA). Minta daftarnya ke tim SIMRS.</li>
+            <li><b>Nama pemeriksaan</b> dan <b>Modalitas</b> (DX, CR, CT, US, dst.). Lihat kotak <b>Pratinjau di daftar pasien alat</b> untuk melihat bagaimana tampil di konsol.</li>
+            <li><b>AE Title alat tujuan</b>: kosongkan bila semua alat dengan modalitas itu boleh mengerjakan. Isi bila pemeriksaan ini hanya untuk satu alat tertentu.</li>
+            <li>Opsional: <b>Template normal untuk dokter</b> (Temuan dan Kesan), supaya dokter tinggal menyesuaikan.</li>
+          </ol>
+          {{template "pd_catatan" (dict "warna" "sky" "isi" "Pemeriksaan yang pernah dipakai tidak bisa dihapus; nonaktifkan saja. Riwayat dan laporan tetap utuh. Perubahan berlaku untuk order baru tanpa restart. Gunakan Ekspor JSON untuk cadangan atau pindah server.")}}
+          {{template "pd_buka" (dict "url" "/pengaturan/katalog" "label" "Buka Katalog Pemeriksaan")}}
+        </article>
+
+        <article id="f4" data-bagian class="pd-bagian scroll-mt-24">
+          <h3 class="pd-h3">F4. Format Worklist</h3>
+          <p><b>Kapan dipakai:</b> jarang. Ubah hanya bila saat uji dengan alat ternyata order <b>tidak muncul</b> atau tampil tidak benar di konsol. Bawaannya sudah cocok untuk kebanyakan alat.</p>
+          <dl class="mt-2 space-y-2 text-xs">
+            {{template "pd_def" (dict "ikon" "fa-hashtag" "judul" "Nomor accession otomatis" "isi" "Awalan (bawaan RAD), format tanggal, dan panjang nomor urut harian. Dipakai bila SIMRS tidak mengirim accession sendiri. Maksimal 16 karakter.")}}
+            {{template "pd_def" (dict "ikon" "fa-id-card" "judul" "Data pasien" "isi" "Nama pasien HURUF BESAR atau sesuai SIMRS; No RM apa adanya atau tanpa tanda strip; kirim nama dokter pengirim atau tidak.")}}
+            {{template "pd_def" (dict "ikon" "fa-shuffle" "judul" "Kode modalitas yang dikirim ke alat" "isi" "Alat hanya menampilkan order dengan modalitas yang dicarinya. Bila alat mencari CR padahal katalog DX, alihkan DX → CR di sini.")}}
+            {{template "pd_def" (dict "ikon" "fa-font" "judul" "Character set" "isi" "Tanpa (ASCII) paling aman. Huruf beraksen selalu diganti supaya terbaca di alat.")}}
+          </dl>
+          <ol class="pd-langkah mt-3">
+            <li>Ubah pilihan, lalu periksa kotak <b>Pratinjau yang diterima alat</b> (baris kuning = berubah).</li>
+            <li>Klik <b>Simpan &amp; terapkan</b>. Worklist semua order yang masih menunggu langsung ditulis ulang. Accession order lama tidak berubah.</li>
+            <li>Bila keliru, klik <b>Kembalikan ke bawaan</b>.</li>
+          </ol>
+          {{template "pd_buka" (dict "url" "/pengaturan/worklist" "label" "Buka Format Worklist")}}
+        </article>
+
+        <article id="f5" data-bagian class="pd-bagian scroll-mt-24">
+          <h3 class="pd-h3">F5. Pencocokan Gambar</h3>
+          <p>Saat gambar masuk, bridge mencari ordernya berurutan: <b>Study UID</b>, lalu <b>accession</b>, lalu <b>No RM</b>. Cara ketiga dipakai bila alat mengambil daftar pasien dari sistem lain.</p>
+          <dl class="mt-2 space-y-2 text-xs">
+            {{template "pd_def" (dict "ikon" "fa-toggle-on" "judul" "Cocokkan otomatis lewat No RM" "isi" "Biarkan menyala. Gambar hanya dicocokkan bila tepat satu order aktif memenuhi syarat; selain itu masuk Gambar Nyasar.")}}
+            {{template "pd_def" (dict "ikon" "fa-clock" "judul" "Rentang waktu order" "isi" "Bawaan ±24 jam dari waktu foto. Makin sempit, makin kecil risiko terpasang ke order lama.")}}
+            {{template "pd_def" (dict "ikon" "fa-layer-group" "judul" "Modalitas harus serasi" "isi" "Foto rontgen tidak dipasang ke order CT pasien yang sama. DX, CR, DR dianggap satu kelompok.")}}
+            {{template "pd_def" (dict "ikon" "fa-0" "judul" "Abaikan nol di depan No RM" "isi" "0-12-34-56 dianggap sama dengan 12-34-56. Tanda strip, titik, dan spasi selalu diabaikan.")}}
+          </dl>
+          <p class="mt-3"><b>Coba aturan:</b> ketik No RM dan modalitas, lalu klik <b>Coba</b> untuk melihat apa yang terjadi bila gambar itu masuk sekarang. Tidak mengubah data.</p>
+          {{template "pd_buka" (dict "url" "/pengaturan/pencocokan" "label" "Buka Pencocokan Gambar")}}
+        </article>
+
+        <article id="f6" data-bagian class="pd-bagian scroll-mt-24">
+          <h3 class="pd-h3">F6. Identitas DICOM</h3>
+          <p>Tab ini berisi data yang diberikan ke teknisi alat, status layanan DICOM, dan alat yang pernah terhubung.</p>
+          <dl class="mt-2 space-y-2 text-xs">
+            {{template "pd_def" (dict "ikon" "fa-screwdriver-wrench" "judul" "Untuk teknisi alat" "isi" "AE Title bridge, IP komputer bridge, dan port untuk kirim gambar, worklist, dan MPPS. Ada tombol salin. Lihat juga Bab G.")}}
+            {{template "pd_def" (dict "ikon" "fa-triangle-exclamation" "judul" "Peringatan kuning alamat .env" "isi" "Muncul bila IP di file .env tidak ada di komputer ini (mis. IP berubah). Link gambar dan QR hasil memakai alamat itu, jadi perlu dibetulkan (lihat Bab J).")}}
+            {{template "pd_def" (dict "ikon" "fa-clone" "judul" "AE Title cadangan" "isi" "Nama lain yang juga dijawab bridge. Dipakai saat menggantikan server PACS lama: alat yang masih memakai nama AE lama tetap terlayani tanpa diatur ulang. Jangan diisi selama server lama masih dipakai.")}}
+            {{template "pd_def" (dict "ikon" "fa-satellite-dish" "judul" "Tes koneksi (C-ECHO)" "isi" "Mengetes sambungan dari bridge ke alat atau server lain. Isi IP, port, dan AE Title tujuan.")}}
+          </dl>
+          <p class="mt-2 text-xs text-gray-500">AE Title utama dan port diatur di file <code class="font-mono">.env</code> server, karena berkaitan dengan firewall dan semua alat yang sudah terpasang.</p>
+          {{template "pd_buka" (dict "url" "/pengaturan/dicom" "label" "Buka Identitas DICOM")}}
+        </article>
+      </section>
+      {{end}}
+
+      {{if .Siap.g}}
+      <section id="bab-g" data-bab class="scroll-mt-24 rounded-lg border border-gray-200 bg-white shadow-sm">
+        {{template "pd_judulbab" (dict "huruf" "G" "judul" "Menyambungkan alat baru" "sub" "Khusus Admin. Dikerjakan bersama teknisi vendor alat; pengaturan di konsol alat biasanya dikunci password servis.")}}
+
+        <article id="g1" data-bagian class="pd-bagian scroll-mt-24">
+          <h3 class="pd-h3">G1. Sebelum teknisi datang</h3>
+          <ol class="pd-langkah">
+            <li>Pastikan semua pemeriksaan untuk alat ini sudah ada di <b>Katalog Pemeriksaan</b> dengan modalitas yang benar (Bab F3).</li>
+            <li>Pastikan IP komputer bridge <b>tetap</b> (minta IT RS mengunci IP-nya). Bila IP berubah, pengaturan di alat ikut tidak berlaku.</li>
+            <li>Siapkan pertanyaan untuk teknisi:
+              <ul class="mt-1 list-disc space-y-0.5 pl-5 text-xs text-gray-600">
+                <li>IP alat dan <b>AE Title alat</b>.</li>
+                <li>Saat mencari worklist, alat mencari modalitas apa (mis. DX atau CR)?</li>
+                <li>Apakah alat bisa mengirim laporan <b>MPPS</b>?</li>
+                <li>Apakah alat punya port DICOM untuk dites dari bridge?</li>
+              </ul></li>
+          </ol>
+          {{template "pd_catatan" (dict "warna" "amber" "isi" "Jangan menghapus tujuan kirim yang sudah ada di alat (mis. PACS lama). Minta teknisi menambahkan bridge sebagai tujuan kedua, supaya pelayanan tidak terganggu bila ada masalah.")}}
+        </article>
+
+        <article id="g2" data-bagian class="pd-bagian scroll-mt-24">
+          <h3 class="pd-h3">G2. Data yang diisi di konsol alat</h3>
+          <p>Berikan tabel ini ke teknisi. Nilainya diambil dari pengaturan bridge saat ini.</p>
+          <div class="mt-3 overflow-x-auto">
+            <table class="w-full min-w-[30rem] text-left text-xs">
+              <thead><tr class="border-b border-gray-200 text-[11px] uppercase tracking-wide text-gray-500">
+                <th class="py-2 pr-3 font-semibold">Fungsi di alat</th><th class="py-2 pr-3 font-semibold">AE Title</th><th class="py-2 pr-3 font-semibold">IP</th><th class="py-2 font-semibold">Port</th></tr></thead>
+              <tbody class="divide-y divide-gray-100 font-mono">
+                <tr><td class="py-2 pr-3 font-sans font-semibold text-gray-800">Kirim gambar (Storage)</td><td class="py-2 pr-3">{{.Cfg.AETitle}}</td><td class="py-2 pr-3">{{.HostBridge}}</td><td class="py-2">{{.Cfg.StorePort}}</td></tr>
+                <tr><td class="py-2 pr-3 font-sans font-semibold text-gray-800">Daftar pasien (Worklist)</td><td class="py-2 pr-3">{{.Cfg.AETitle}}</td><td class="py-2 pr-3">{{.HostBridge}}</td><td class="py-2">{{.Cfg.WorklistPort}}</td></tr>
+                {{if .Cfg.MPPSPort}}<tr><td class="py-2 pr-3 font-sans font-semibold text-gray-800">Status pemeriksaan (MPPS)</td><td class="py-2 pr-3">{{.Cfg.AETitle}}</td><td class="py-2 pr-3">{{.HostBridge}}</td><td class="py-2">{{.Cfg.MPPSPort}}</td></tr>{{end}}
+              </tbody>
+            </table>
+          </div>
+          <p class="mt-2 text-xs text-gray-500">Format kirim gambar: tidak terkompresi (Implicit/Explicit VR Little Endian) paling aman. Data yang sama ada di Pengaturan › Identitas DICOM dengan tombol salin.</p>
+          {{template "pd_catatan" (dict "warna" "sky" "isi" "Alat hanya bisa mengambil daftar pasien (worklist) dari satu sumber. Bila worklist dialihkan ke bridge, order harus masuk lewat bridge. Bila worklist tetap dari sistem lama, bridge tetap bisa mencocokkan gambar lewat No RM (Bab F5).")}}
+        </article>
+
+        <article id="g3" data-bagian class="pd-bagian scroll-mt-24">
+          <h3 class="pd-h3">G3. Tes koneksi dua arah</h3>
+          <ol class="pd-langkah">
+            <li><b>Dari alat ke bridge:</b> minta teknisi menekan <b>Verify</b> / <b>C-ECHO</b> / <b>Test connection</b> ke tujuan bridge. Harus berhasil.</li>
+            <li>Buka menu <b>Perangkat</b>. Alat otomatis tercatat (kunci: AE Title alat) dan sambungannya tampil di <b>Riwayat sambungan</b>. Bila tertulis <b>ditolak</b>, bacalah saran yang muncul.</li>
+            <li><b>Dari bridge ke alat</b> (bila alat punya port DICOM): klik <b>Ubah</b> pada alat, isi IP dan port alat, simpan, lalu klik <b>Kirim C-ECHO</b>.</li>
+            <li>Lengkapi data alat: nama (mis. Rontgen mobile), modalitas, dan lokasi, supaya petugas lain tahu alat mana.</li>
+          </ol>
+          {{template "pd_buka" (dict "url" "/perangkat" "label" "Buka Perangkat")}}
+        </article>
+
+        <article id="g4" data-bagian class="pd-bagian scroll-mt-24">
+          <h3 class="pd-h3">G4. Uji dengan order percobaan</h3>
+          <ol class="pd-langkah">
+            <li>Di menu <b>Order</b>, klik <b>Tambah Order Manual</b> dengan pasien uji (nama jelas, mis. UJI ALAT) dan pemeriksaan untuk alat ini.</li>
+            <li>Di konsol alat, <b>refresh</b> daftar pasien. Order uji harus muncul. Cek di Perangkat bahwa ada sambungan <b>Worklist</b> yang diterima.</li>
+            <li>Ambil satu foto percobaan (oleh radiografer, sesuai prosedur keselamatan radiasi; boleh memakai phantom), lalu kirim.</li>
+            <li>Order uji harus berubah menjadi <b>Selesai</b> dan gambarnya terlihat di halaman order. Bila alat mendukung MPPS, status <b>Sedang difoto</b> sempat muncul.</li>
+            <li>Order uji yang sudah selesai tetap tercatat dan ikut terhitung di laporan. Catat nomor accession-nya supaya bisa dikecualikan saat menarik data.</li>
+          </ol>
+          {{template "pd_buka" (dict "url" "/order" "label" "Buka Order")}}
+        </article>
+
+        <article id="g5" data-bagian class="pd-bagian scroll-mt-24">
+          <h3 class="pd-h3">G5. Bila ada yang tidak jalan</h3>
+          <div class="mt-2 overflow-x-auto">
+            <table class="w-full min-w-[34rem] text-left text-xs">
+              <thead><tr class="border-b border-gray-200 text-[11px] uppercase tracking-wide text-gray-500"><th class="py-2 pr-3 font-semibold">Gejala</th><th class="py-2 font-semibold">Yang diperiksa</th></tr></thead>
+              <tbody class="divide-y divide-gray-100 align-top">
+                <tr><td class="py-2 pr-3 font-semibold text-gray-800">Tidak ada sambungan sama sekali di Riwayat sambungan</td><td class="py-2 text-gray-600">IP/port di alat salah, beda jaringan, atau firewall komputer bridge menutup port. Coba ping dari alat ke IP bridge.</td></tr>
+                <tr><td class="py-2 pr-3 font-semibold text-gray-800">Sambungan <i>ditolak</i></td><td class="py-2 text-gray-600">AE Title tujuan di alat bukan <span class="font-mono">{{.Cfg.AETitle}}</span>. Betulkan di alat, atau (hanya saat menggantikan server lama) tambahkan nama itu sebagai AE cadangan.</td></tr>
+                <tr><td class="py-2 pr-3 font-semibold text-gray-800">Worklist diterima tetapi daftar kosong</td><td class="py-2 text-gray-600">Modalitas yang dicari alat beda dengan katalog (mis. CR vs DX): atur di Format Worklist. Atau AE Title alat tujuan di katalog tidak sama dengan AE alat.</td></tr>
+                <tr><td class="py-2 pr-3 font-semibold text-gray-800">Gambar masuk tetapi ke Gambar Nyasar</td><td class="py-2 text-gray-600">Pasien dipilih bukan dari worklist bridge, atau No RM di alat berbeda dengan SIMRS. Lihat alasannya di halaman Gambar Nyasar; cek Pencocokan Gambar.</td></tr>
+                <tr><td class="py-2 pr-3 font-semibold text-gray-800">Gambar tidak masuk sama sekali</td><td class="py-2 text-gray-600">Tujuan kirim di alat belum ditambah/aktif, atau antrian kirim di alat tertahan. Cek ikon server di header: penerima gambar harus “Jalan”.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+      {{end}}
+
+      {{if .Siap.h}}
+      <section id="bab-h" data-bab class="scroll-mt-24 rounded-lg border border-gray-200 bg-white shadow-sm">
+        {{template "pd_judulbab" (dict "huruf" "H" "judul" "Integrasi SIMRS" "sub" "Khusus Admin. Bagian ini bisa dicetak dan diberikan ke tim IT SIMRS/RME.")}}
+        <article id="h1" data-bagian class="pd-bagian scroll-mt-24">
+          <h3 class="pd-h3">H1. Alur integrasi</h3>
+          <ol class="pd-langkah">
+            <li>Admin membuat <b>token</b> untuk SIMRS (Bab F1) dan memastikan semua <b>kode pemeriksaan</b> SIMRS ada di Katalog (Bab F3).</li>
+            <li>SIMRS mengirim order dengan <code class="font-mono text-xs">POST /api/v1/orders</code>. Bridge membalas nomor <b>accession</b>.</li>
+            <li>Bridge mengabari SIMRS lewat <b>webhook</b> saat pasien difoto, gambar lengkap, dan hasil final.</li>
+            <li>SIMRS juga bisa menanyakan status, gambar, dan hasil kapan saja lewat API.</li>
+          </ol>
+          <p class="mt-2">Alamat dasar API:</p>
+          <div class="mt-1 max-w-md">{{template "salin" (printf "%s/api/v1" .Cfg.PublicURL)}}</div>
+          <p class="mt-2 text-xs text-gray-500">Semua request wajib membawa header <code class="font-mono">Authorization: Bearer &lt;token&gt;</code>.</p>
+        </article>
+        <article id="h2" data-bagian class="pd-bagian scroll-mt-24">
+          <h3 class="pd-h3">H2. Daftar endpoint API</h3>
+          <div class="mt-2 overflow-x-auto">
+            <table class="w-full min-w-[36rem] text-left text-xs">
+              <thead><tr class="border-b border-gray-200 text-[11px] uppercase tracking-wide text-gray-500"><th class="py-2 pr-3 font-semibold">Method</th><th class="py-2 pr-3 font-semibold">Path</th><th class="py-2 font-semibold">Fungsi</th></tr></thead>
+              <tbody class="divide-y divide-gray-100 align-top">
+                <tr><td class="py-2 pr-3 font-mono">GET</td><td class="py-2 pr-3 font-mono">/pemeriksaan</td><td class="py-2 text-gray-600">Daftar kode pemeriksaan yang aktif</td></tr>
+                <tr><td class="py-2 pr-3 font-mono">POST</td><td class="py-2 pr-3 font-mono">/orders</td><td class="py-2 text-gray-600">Buat order. <b>201</b> baru, <b>200</b> sudah pernah dikirim (aman diulang), <b>422</b> data salah</td></tr>
+                <tr><td class="py-2 pr-3 font-mono">GET</td><td class="py-2 pr-3 font-mono">/orders/{accession}</td><td class="py-2 text-gray-600">Status: MENUNGGU / DIFOTO / SELESAI / DIBATALKAN</td></tr>
+                <tr><td class="py-2 pr-3 font-mono">DELETE</td><td class="py-2 pr-3 font-mono">/orders/{accession}?alasan=</td><td class="py-2 text-gray-600">Batalkan order (hanya bila MENUNGGU; selain itu <b>409</b>)</td></tr>
+                <tr><td class="py-2 pr-3 font-mono">GET</td><td class="py-2 pr-3 font-mono">/orders/{accession}/preview.jpg?i=0</td><td class="py-2 text-gray-600">Gambar JPG ke-i</td></tr>
+                <tr><td class="py-2 pr-3 font-mono">GET</td><td class="py-2 pr-3 font-mono">/orders/{accession}/archive.zip</td><td class="py-2 text-gray-600">File DICOM asli</td></tr>
+                <tr><td class="py-2 pr-3 font-mono">GET</td><td class="py-2 pr-3 font-mono">/orders/{accession}/ekspertise</td><td class="py-2 text-gray-600">Laporan final (semua versi) dan alamat cetak</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </article>
+        <article id="h3" data-bagian class="pd-bagian scroll-mt-24">
+          <h3 class="pd-h3">H3. Contoh membuat order</h3>
+          <pre class="mt-2 overflow-x-auto rounded-lg bg-gray-900 p-3 text-[11px] leading-relaxed text-gray-100"><code>POST /api/v1/orders
+Authorization: Bearer &lt;token&gt;
+Content-Type: application/json
+
+{ "simrs_order_id": "SIMRS-777", "no_rm": "0-12-34-56", "nama": "Budi Santoso",
+  "tgl_lahir": "1980-05-12", "jk": "L", "pemeriksaan": "THORAX_PA",
+  "dokter_pengirim": "dr. Rina", "no_registrasi": "RJ-0042",
+  "jadwal": "2026-12-11T09:30:00+07:00" }</code></pre>
+          <p class="mt-2 text-xs text-gray-500"><code class="font-mono">accession</code> boleh dikirim SIMRS sendiri (maks. 16 karakter); bila kosong dibuat otomatis oleh bridge. <code class="font-mono">simrs_order_id</code> dipakai untuk mencegah order ganda bila SIMRS mengirim ulang. Bila order ditolak, alasannya ada di isi jawaban dan di Log API.</p>
+        </article>
+        <article id="h4" data-bagian class="pd-bagian scroll-mt-24">
+          <h3 class="pd-h3">H4. Webhook dan tanda tangan</h3>
+          <p>Bridge mengirim <code class="font-mono text-xs">POST</code> berisi JSON ke alamat webhook yang diisi di Pengaturan › Penyedia API.</p>
+          <div class="mt-2 overflow-x-auto">
+            <table class="w-full min-w-[28rem] text-left text-xs">
+              <thead><tr class="border-b border-gray-200 text-[11px] uppercase tracking-wide text-gray-500"><th class="py-2 pr-3 font-semibold">Event</th><th class="py-2 font-semibold">Kapan dikirim</th></tr></thead>
+              <tbody class="divide-y divide-gray-100">
+                <tr><td class="py-2 pr-3 font-mono">order.status</td><td class="py-2 text-gray-600">Pasien mulai atau batal difoto (dari alat)</td></tr>
+                <tr><td class="py-2 pr-3 font-mono">study.ready</td><td class="py-2 text-gray-600">Gambar sudah lengkap diterima</td></tr>
+                <tr><td class="py-2 pr-3 font-mono">report.final</td><td class="py-2 text-gray-600">Hasil bacaan dokter final atau addendum</td></tr>
+                <tr><td class="py-2 pr-3 font-mono">ping</td><td class="py-2 text-gray-600">Saat admin menekan Kirim tes</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="mt-3 font-semibold text-gray-800">Header yang dikirim</p>
+          <ul class="mt-1 list-disc space-y-1 pl-5 text-xs text-gray-600">
+            <li><code class="font-mono">X-Bridge-Event</code> dan <code class="font-mono">X-Bridge-Delivery</code> (nomor kiriman, untuk mencegah diproses dua kali).</li>
+            <li><code class="font-mono">X-Bridge-Signature: sha256=HMAC_SHA256(secret, X-Bridge-Timestamp + "." + body)</code>. SIMRS menghitung ulang dengan secret dari Pengaturan; bila tidak sama, tolak kirimannya.</li>
+          </ul>
+          <p class="mt-2 text-xs text-gray-500">SIMRS cukup membalas status 2xx. Selain itu bridge mencoba ulang otomatis sampai sekitar 12 jam (Bab E2).</p>
+        </article>
+      </section>
+      {{end}}
+
+      {{if .Siap.i}}
+      <section id="bab-i" data-bab class="scroll-mt-24 rounded-lg border border-gray-200 bg-white shadow-sm">
+        {{template "pd_judulbab" (dict "huruf" "I" "judul" "Pemecahan masalah" "sub" "Masalah yang sering muncul dan langkah pertama yang dicek.")}}
+        <article id="i1" data-bagian class="pd-bagian scroll-mt-24">
+          <h3 class="pd-h3">I1. Order dan alat</h3>
+          <dl class="space-y-2 text-xs">
+            {{template "pd_def" (dict "ikon" "fa-circle-question" "judul" "Order ada di SIMRS tetapi tidak ada di menu Order" "isi" "Admin: cek Pengaturan › Log API pada jam itu. Tidak ada request berarti SIMRS belum mengirim; status 401 berarti token salah; 422 berarti data atau kode pemeriksaan salah. Sementara itu buat Order Manual.")}}
+            {{template "pd_def" (dict "ikon" "fa-circle-question" "judul" "Order ada tetapi tidak muncul di daftar pasien alat" "isi" "Pastikan statusnya Menunggu, lalu refresh di alat. Cek ikon server di kanan atas: Worklist harus Jalan. Admin: lihat Riwayat sambungan di Perangkat dan Bab G5.")}}
+            {{template "pd_def" (dict "ikon" "fa-circle-question" "judul" "Ada tanda merah 'ditolak' di Perangkat" "isi" "Ada alat yang menghubungi bridge dengan nama AE yang tidak dikenal. Laporkan ke admin; saran perbaikannya tertulis di kotak merah itu.")}}
+          </dl>
+        </article>
+        <article id="i2" data-bagian class="pd-bagian scroll-mt-24">
+          <h3 class="pd-h3">I2. Gambar</h3>
+          <dl class="space-y-2 text-xs">
+            {{template "pd_def" (dict "ikon" "fa-circle-question" "judul" "Gambar sudah dikirim dari alat tetapi order masih Menunggu" "isi" "Tunggu sekitar setengah menit. Bila tetap, buka Gambar Nyasar: kemungkinan gambar masuk tetapi tidak cocok, alasannya tertulis di sana (Bab B5).")}}
+            {{template "pd_def" (dict "ikon" "fa-circle-question" "judul" "Gambar tidak masuk sama sekali" "isi" "Cek antrian kirim di konsol alat dan ikon server di aplikasi (Terima gambar harus Jalan). Untuk alat mobile, pastikan alat tersambung ke jaringan; gambar biasanya terkirim belakangan setelah tersambung.")}}
+            {{template "pd_def" (dict "ikon" "fa-circle-question" "judul" "Gambar terpasang ke pasien yang salah" "isi" "Jangan diperbaiki sendiri dengan cara lain. Laporkan ke admin dengan nomor accession; telusuri di Log audit siapa dan kapan gambar dicocokkan.")}}
+          </dl>
+        </article>
+        <article id="i3" data-bagian class="pd-bagian scroll-mt-24">
+          <h3 class="pd-h3">I3. Hasil dan SIMRS</h3>
+          <dl class="space-y-2 text-xs">
+            {{template "pd_def" (dict "ikon" "fa-circle-question" "judul" "Hasil sudah final tetapi tidak muncul di SIMRS" "isi" "Admin: buka Log & Kirim. Status Antre berarti masih dicoba; Gagal berarti perlu dicek Error terakhir lalu Kirim ulang. Bila alamat webhook belum diisi, hasil tidak dikirim otomatis (Bab F1).")}}
+            {{template "pd_def" (dict "ikon" "fa-circle-question" "judul" "Ada salah ketik di hasil yang sudah final" "isi" "Buat addendum (Bab C5). Laporan final tidak bisa diubah langsung.")}}
+            {{template "pd_def" (dict "ikon" "fa-circle-question" "judul" "Link gambar atau QR di hasil tidak bisa dibuka" "isi" "Biasanya karena IP server berubah. Admin: lihat peringatan kuning di Pengaturan › Identitas DICOM dan Bab J4.")}}
+          </dl>
+        </article>
+        <article id="i4" data-bagian class="pd-bagian scroll-mt-24">
+          <h3 class="pd-h3">I4. Akun dan aplikasi</h3>
+          <dl class="space-y-2 text-xs">
+            {{template "pd_def" (dict "ikon" "fa-circle-question" "judul" "Lupa password" "isi" "Minta admin melakukan Reset Password di menu Pengguna. Bila admin sendiri yang lupa, lihat Bab J4.")}}
+            {{template "pd_def" (dict "ikon" "fa-circle-question" "judul" "Login dikunci 'Terlalu banyak percobaan'" "isi" "Tunggu 10 menit lalu coba lagi dengan password yang benar.")}}
+            {{template "pd_def" (dict "ikon" "fa-circle-question" "judul" "Halaman tidak bisa dibuka sama sekali" "isi" "Cek komputer/server bridge menyala dan tersambung ke jaringan. Bila server menyala tetapi aplikasi tetap tidak terbuka, laporkan ke admin (Bab J).")}}
+            {{template "pd_def" (dict "ikon" "fa-circle-question" "judul" "Tampilan aneh setelah aplikasi di-update" "isi" "Muat ulang halaman (Ctrl+F5).")}}
+          </dl>
+        </article>
+      </section>
+      {{end}}
+
+      {{if .Siap.j}}
+      <section id="bab-j" data-bab class="scroll-mt-24 rounded-lg border border-gray-200 bg-white shadow-sm">
+        {{template "pd_judulbab" (dict "huruf" "J" "judul" "Perawatan server" "sub" "Khusus Admin. Perintah dijalankan di terminal server, di folder aplikasi bridge-radiologi.")}}
+        <article id="j1" data-bagian class="pd-bagian scroll-mt-24">
+          <h3 class="pd-h3">J1. Di mana data disimpan</h3>
+          <dl class="space-y-2 text-xs">
+            {{template "pd_def" (dict "ikon" "fa-database" "judul" "Catatan (order, ekspertise, log, pengguna, pengaturan)" "isi" "Database PostgreSQL di server (nama di DB_NAME pada file .env).")}}
+            {{template "pd_def" (dict "ikon" "fa-images" "judul" "File gambar DICOM" "isi" "Folder DATA_DIR pada file .env, tersusun per tahun/bulan.")}}
+            {{template "pd_def" (dict "ikon" "fa-file-shield" "judul" "File .env" "isi" "Alamat, port, password database, token, dan secret. Jangan dibagikan; hanya admin server yang boleh membacanya.")}}
+          </dl>
+          <p class="mt-2 text-xs text-gray-500">Database dan folder gambar harus selalu di-backup bersama: database tanpa gambar, atau gambar tanpa database, sama-sama tidak lengkap.</p>
+        </article>
+        <article id="j2" data-bagian class="pd-bagian scroll-mt-24">
+          <h3 class="pd-h3">J2. Backup otomatis</h3>
+          <p>Script <code class="font-mono text-xs">scripts/backup.sh</code> menyimpan backup database (disimpan 30 hari), gambar (bertambah terus), dan file .env ke folder <code class="font-mono text-xs">BACKUP_DIR</code>.</p>
+          <ol class="pd-langkah">
+            <li>Pasang jadwal harian (bawaan jam 01:30), cukup sekali: <code class="font-mono text-xs">bash scripts/pasang-backup-otomatis.sh</code></li>
+            <li>Cek hasilnya sesekali di <code class="font-mono text-xs">BACKUP_DIR/backup.log</code>: tanggal terbaru harus hari ini atau kemarin.</li>
+            <li>Isi <code class="font-mono text-xs">BACKUP_SALINAN</code> di .env agar ada salinan kedua di harddisk eksternal atau NAS.</li>
+          </ol>
+          {{template "pd_catatan" (dict "warna" "amber" "isi" "Backup yang hanya ada di harddisk yang sama dengan server tidak melindungi dari harddisk rusak. Usulan (belum dikonfirmasi unit): aktifkan salinan kedua dan uji pemulihan minimal sekali tiap beberapa bulan.")}}
+        </article>
+        <article id="j3" data-bagian class="pd-bagian scroll-mt-24">
+          <h3 class="pd-h3">J3. Memulihkan dari backup</h3>
+          <p>Pemulihan <b>menimpa</b> data yang ada. Lakukan hanya bila data rusak/hilang, sebaiknya bersama orang IT.</p>
+<pre class="mt-2 overflow-x-auto rounded-lg bg-gray-900 p-3 text-[11px] leading-relaxed text-gray-100"><code>docker compose stop bridge
+# database
+PGPASSWORD=&lt;DB_PASSWORD&gt; pg_restore -h 127.0.0.1 -U &lt;DB_USER&gt; -d &lt;DB_NAME&gt; \
+  --clean --if-exists --no-owner &lt;BACKUP_DIR&gt;/db/db-&lt;tanggal&gt;.dump
+# gambar
+rsync -a &lt;BACKUP_DIR&gt;/gambar/studies/ &lt;DATA_DIR&gt;/studies/
+docker compose start bridge</code></pre>
+        </article>
+        <article id="j4" data-bagian class="pd-bagian scroll-mt-24">
+          <h3 class="pd-h3">J4. Update aplikasi, ganti IP, dan reset password admin</h3>
+          <dl class="space-y-2 text-xs">
+            {{template "pd_def" (dict "ikon" "fa-rotate" "judul" "Update aplikasi" "isi" "Ambil kode terbaru (git pull), lalu jalankan: docker compose up -d --build. Perubahan database dijalankan otomatis saat aplikasi menyala. Lakukan di luar jam sibuk.")}}
+            {{template "pd_def" (dict "ikon" "fa-network-wired" "judul" "IP server berubah" "isi" "Ubah BRIDGE_PUBLIC_URL dan BRIDGE_VIEWER_URL di file .env ke IP baru, lalu jalankan: docker compose up -d. Pengaturan tujuan di konsol alat juga harus diubah teknisi. Lebih baik minta IT RS mengunci IP server supaya tidak berubah.")}}
+            {{template "pd_def" (dict "ikon" "fa-user-shield" "judul" "Admin lupa password" "isi" "Di terminal server: docker compose exec -it bridge bridge user <username> \"<nama lengkap>\" --role ADMIN, lalu ketik password baru (minimal 10 karakter).")}}
+            {{template "pd_def" (dict "ikon" "fa-heart-pulse" "judul" "Cek aplikasi berjalan" "isi" "docker compose ps harus menunjukkan healthy. Log terbaru: docker compose logs --tail 50 bridge.")}}
+          </dl>
+          <p class="mt-2 text-xs text-gray-500">Aplikasi menyala sendiri setiap server dihidupkan, selama layanan Docker aktif.</p>
+        </article>
+      </section>
+      {{end}}
+
+    </div>
+  </div>
+</div>
+{{template "bottom" .}}
+
+{{define "pd_judulbab"}}
+<header class="flex items-start gap-3 border-b border-gray-200 px-4 py-4 sm:px-6">
+  <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary text-sm font-bold text-secondary">{{.huruf}}</span>
+  <div class="min-w-0"><h2 class="text-base font-bold text-gray-900 sm:text-lg">{{.judul}}</h2><p class="text-xs text-gray-500 sm:text-sm">{{.sub}}</p></div>
+</header>
+{{end}}
+
+{{define "pd_alur"}}
+<li class="flex gap-3 rounded-lg border border-gray-200 p-3">
+  <span class="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700"><i class="fa-solid {{.ikon}}"></i>
+    <span class="absolute -left-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-secondary text-[10px] font-bold text-white">{{.no}}</span></span>
+  <span class="min-w-0"><span class="block text-[13px] font-semibold text-gray-900">{{.judul}}</span><span class="block text-xs text-gray-600">{{.isi}}</span></span>
+</li>
+{{end}}
+
+{{define "pd_menu"}}
+<tr>
+  <td class="whitespace-nowrap py-2 pr-3 font-semibold text-gray-800"><i class="fa-solid {{.ikon}} mr-1.5 w-4 text-center text-primary"></i>{{.nama}}</td>
+  <td class="py-2 pr-3 text-gray-600">{{.isi}}</td>
+  {{template "pd_cek" .r}}{{template "pd_cek" .d}}{{template "pd_cek" 1}}
+</tr>
+{{end}}
+
+{{define "pd_status"}}
+<div class="flex flex-col gap-1.5 p-3 sm:flex-row sm:items-center sm:gap-4">
+  <div class="w-36 shrink-0">{{template "badge" .s}}</div>
+  <p class="text-xs text-gray-600">{{.isi}}</p>
+</div>
+{{end}}
+
+{{define "pd_def"}}
+<div class="flex gap-3 rounded-lg bg-gray-50 p-3">
+  <i class="fa-solid {{.ikon}} mt-0.5 w-4 text-center text-primary"></i>
+  <div class="min-w-0"><dt class="font-semibold text-gray-800">{{.judul}}</dt><dd class="mt-0.5 text-gray-600">{{.isi}}</dd></div>
+</div>
+{{end}}
+
+{{define "pd_catatan"}}
+<div class="mt-3 flex items-start gap-2.5 rounded-lg border px-3 py-2.5 text-xs {{if eq .warna "amber"}}border-amber-200 bg-amber-50 text-amber-900{{else}}border-sky-200 bg-sky-50 text-sky-900{{end}}">
+  <i class="fa-solid {{if eq .warna "amber"}}fa-triangle-exclamation text-amber-600{{else}}fa-circle-info text-sky-600{{end}} mt-0.5"></i><p>{{.isi}}</p>
+</div>
+{{end}}
+
+{{define "pd_buka"}}
+<a href="{{.url}}" class="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-white hover:bg-primary-light print:hidden">
+  {{.label}} <i class="fa-solid fa-arrow-right text-[10px]"></i></a>
+{{end}}
+
+{{define "pd_cek"}}<td class="py-2 pr-2 text-center">{{if eq . 1}}<i class="fa-solid fa-check text-emerald-600" aria-label="ya"></i>{{else}}<span class="text-gray-300" aria-label="tidak">–</span>{{end}}</td>{{end}}

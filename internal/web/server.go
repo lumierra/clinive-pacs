@@ -269,6 +269,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /tampilan", s.ui(s.simpanTampilan))
 	mux.Handle("POST /akun/password", s.ui(s.gantiPassword))
 	mux.Handle("GET /perangkat", s.ui(s.perangkatPage))
+	mux.Handle("GET /panduan", s.ui(s.panduanPage))
 	mux.Handle("POST /perangkat", s.admin(s.perangkatTambah))
 	mux.Handle("POST /perangkat/{id}/ubah", s.admin(s.perangkatUbah))
 	mux.Handle("POST /perangkat/{id}/hapus", s.admin(s.perangkatHapus))

@@ -284,6 +284,24 @@
         if (ok) this.aksi(`/pengguna/${encodeURIComponent(u.username)}/hapus`, new FormData());
       },
     }));
+    // ---------- Panduan: cari teks per bagian ----------
+    Alpine.data('halPanduan', () => ({
+      q: '', jumlah: 0, toc: false,
+      salin(t) { salinTeks(t); },
+      cari() {
+        const k = this.q.trim().toLowerCase();
+        let n = 0;
+        document.querySelectorAll('#pd-isi [data-bab]').forEach(bab => {
+          let ada = 0;
+          bab.querySelectorAll('[data-bagian]').forEach(el => {
+            const cocok = !k || el.textContent.toLowerCase().includes(k);
+            el.hidden = !cocok; if (cocok) ada++;
+          });
+          bab.hidden = !ada; n += ada;
+        });
+        this.jumlah = n;
+      },
+    }));
     // ---------- Perangkat ----------
     Alpine.data('halPerangkat', () => ({
       modal: null, f: {}, e: {}, hasil: null, galat: '', kirim: false, fAE: '', fLay: '', fTolak: false, n: 0,
